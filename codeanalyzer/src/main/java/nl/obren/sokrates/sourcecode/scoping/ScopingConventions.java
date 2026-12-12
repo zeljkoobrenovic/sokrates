@@ -354,6 +354,9 @@ public class ScopingConventions {
         testFilesConventions.add(new Convention(".*/[Mm]ocks/.*", "", "Mocks"));
 
         testFilesConventions.add(new Convention(".*/tests[.]rs", "", "Rust orchestration tests"));
+
+        testFilesConventions.add(new Convention(".*/test[.]tsx?", "", "TS(X) tests"));
+        testFilesConventions.add(new Convention(".*/test[.]ts[.].*", "", "TS(X) tests"));
     }
 
     public List<Convention> getIgnoredFilesConventions() {
