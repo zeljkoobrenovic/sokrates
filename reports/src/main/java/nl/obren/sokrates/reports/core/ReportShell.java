@@ -71,6 +71,11 @@ public class ReportShell {
             ".sk-nav-meta {margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--sk-text-faint);}\n" +
             ".sk-nav-meta a {color: var(--sk-text-muted);}\n" +
             ".sk-nav-option {display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sk-text-muted); cursor: pointer;}\n" +
+            // Activity charts hide the "files per commit" and "AI agent commits" rows until the matching
+            // checkbox is ticked; the body classes let one checkbox control every chart on the page.
+            "tr.sk-activity-files-per-commit, tr.sk-activity-ai {display: none;}\n" +
+            "body.sk-show-activity-files tr.sk-activity-files-per-commit {display: table-row;}\n" +
+            "body.sk-show-activity-ai tr.sk-activity-ai {display: table-row;}\n" +
             ".sk-nav-toggle {display: none;}\n" +
             ".sk-nav-collapse {display: none;}\n" +
             // Desktop: the sidebar can be hidden (html.sk-nav-hidden, remembered in localStorage['sokrates-nav']);

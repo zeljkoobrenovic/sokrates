@@ -155,4 +155,16 @@ class ReportNavigationTest {
         assertTrue(html.contains("<div class='sk-nav-group-items'>"));
         assertTrue(html.indexOf("sokratesRestoreNavGroups()") > html.indexOf("</nav>"), "the closed groups are restored right after the sidebar");
     }
+
+    @Test
+    void aGroupCanBeCollapsedByDefault() {
+        ReportNavigation navigation = new ReportNavigation("Repo", "index.html#overview");
+        navigation.addGroup("Analyses").setCollapsed(true).addItem("Duplication.html", "Duplication", "Duplication.html", "duplication");
+        navigation.addGroup("At a Glance").addTabItem("overview", "Overview", "index.html#overview", "overview");
+        String html = navigation.render("overview");
+
+        assertTrue(html.contains("<div class='sk-nav-group sk-closed' data-sk-group='Analyses'>"), html);
+        assertTrue(html.contains("aria-expanded='false'"), html);
+        assertTrue(html.contains("<div class='sk-nav-group' data-sk-group='At a Glance'>"), "open groups stay open");
+    }
 }

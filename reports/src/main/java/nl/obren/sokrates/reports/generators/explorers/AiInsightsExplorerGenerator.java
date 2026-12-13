@@ -232,6 +232,7 @@ public class AiInsightsExplorerGenerator {
         List<Map<String, Object>> all = allFindings();
         long attention = all.stream().filter(f -> !"info".equals(severity(f))).count();
         ReportNavigation.Group insights = navigation.addGroup("AI Insights");
+        insights.setCollapsed(true);
         addItem(navigation, insights, "overview", "Overview",
                 "Findings of " + docs.size() + (docs.size() == 1 ? " AI scanner" : " AI scanners") + ": " + countsText(all) + ".");
         addItem(navigation, insights, "attention", "Attention Items",
@@ -243,6 +244,7 @@ public class AiInsightsExplorerGenerator {
             if (isDeepDive(scanner)) {
                 if (deepDives == null) {
                     deepDives = navigation.addGroup("AI Deep Dives");
+                    deepDives.setCollapsed(true);
                 }
                 group = deepDives;
             }

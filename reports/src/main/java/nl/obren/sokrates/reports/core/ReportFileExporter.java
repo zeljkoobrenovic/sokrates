@@ -666,6 +666,7 @@ public class ReportFileExporter {
         explorers.addTabItem("ai-cost", "AI Cost Estimator*", "index.html#ai-cost", "cost",
                 "*An educational tool, not an exact estimate: how AI coding costs build up, and where your levers to control them are.");
         ReportNavigation.Group analyses = navigation.addGroup("Analyses");
+        analyses.setCollapsed(true);
         analyses.addTabItem("quality", "Analysis Overview", "index.html#quality", "analyses",
                 "A short summary of every analysis, with links to the full reports.");
         for (String[] entry : getReportsList(analysisResults, sokratesConfigFolder)) {

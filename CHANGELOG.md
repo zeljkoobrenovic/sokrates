@@ -3,6 +3,27 @@
 User-visible behaviour changes, newest first. `:latest` of the Docker image and the `master` branch carry
 everything listed under the most recent date.
 
+## 2026-12-13
+
+### The repository Overview shows activity per month, week and day too
+
+The Overview tab's activity chart gained a Year / Month / Week / Day selector (Year default) inside each scope
+panel, so the summary now offers the same time granularities as the Activity tab and the Commits report. The scope
+toggle is unchanged.
+
+### Activity charts hide the AI-agent and files-per-commit rows until you show them
+
+The per-year (and per-month/week/day) activity charts no longer show the "AI agent commits" row (commit
+attribution, from `Co-authored-by` trailers) or the "files per commit" row by default. Two checkboxes above the
+charts — "AI agent commits" (shown only when there are AI co-authored commits) and "files per commit" — reveal them,
+on the Overview, the Activity tab and the Commits report.
+
+### The Analyses and AI Insights sidebar groups start collapsed
+
+The repository sidebar's Analyses group and the AI Insights / AI Deep Dives groups (when present) are collapsed by
+default; clicking their label opens them, and the open/close state of a user's choice is remembered as before. The
+group of the active page still opens itself.
+
 ## 2026-11-25
 
 ### `serve`: fixes from an agent evaluation

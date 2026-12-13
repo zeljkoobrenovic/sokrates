@@ -84,6 +84,7 @@ public class CommitsReportGenerator {
         scopePanels.put("All", () -> addActivityDiagrams(report, analysis, allSummary,
                 analysis.getContributorsPerYear(), analysis.getContributorsPerMonth(),
                 analysis.getContributorsPerWeek(), analysis.getContributorsPerDay()));
+        ContributorsReportUtils.addActivityRowToggles(report, ContributorsReportUtils.hasAiCoAuthoredCommits(analysis));
         ContributorsReportUtils.addScopeToggle(report, "commits_activity_scope", scopePanels);
 
         report.endTabContentSection();

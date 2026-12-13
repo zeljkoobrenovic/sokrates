@@ -109,4 +109,32 @@ public class ContributorsReportUtilsSummaryTooltipTest {
         assertTrue(html.contains("2025: 0 of 5 commits (0%)"));
         assertTrue(html.contains("30 days: 250 of 1,000 (25%)"));
     }
+
+    @Test
+    public void fileUpdatesAndAiRowsAreHiddenByDefaultAndRevealedByToggles() {
+        List<ContributionTimeSlot> slots = new ArrayList<>(Arrays.asList(new ContributionTimeSlot("2026", Thresholds.defaultCommitFilesCountThresholds())));
+        slots.get(0).setCommitsCount(5);
+        slots.get(0).setAiCoAuthoredCommitsCount(2);
+
+        RichTextReport report = new RichTextReport("t", "t.html");
+        ContributorsReportUtils.addActivityRowToggles(report, true);
+        ContributorsReportUtils.addContributorsPerTimeSlot(report, slots, 20, true, true, 8, false, summary());
+        StringRenderingClient client = new StringRenderingClient();
+        new ReportRenderer().render(report, client);
+        String html = client.getHtml();
+
+        assertTrue(html, html.contains("<tr class='sk-activity-files-per-commit'>"));
+        assertTrue(html, html.contains("<tr class='sk-activity-ai'>"));
+        assertTrue(html, html.contains("data-sk-activity-toggle='files'"));
+        assertTrue(html, html.contains("data-sk-activity-toggle='ai'"));
+        assertTrue(html, html.contains("sokratesToggleActivityRows"));
+
+        // The AI checkbox is dropped when there are no AI co-authored commits.
+        RichTextReport noAi = new RichTextReport("t2", "t2.html");
+        ContributorsReportUtils.addActivityRowToggles(noAi, false);
+        StringRenderingClient noAiClient = new StringRenderingClient();
+        new ReportRenderer().render(noAi, noAiClient);
+        assertFalse(noAiClient.getHtml().contains("data-sk-activity-toggle='ai'"));
+        assertTrue(noAiClient.getHtml().contains("data-sk-activity-toggle='files'"));
+    }
 }

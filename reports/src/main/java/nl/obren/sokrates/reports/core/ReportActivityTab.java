@@ -44,6 +44,8 @@ class ReportActivityTab {
                             + (StringUtils.isNotBlank(analysisDate) && !analysisDate.equals(latestCommit) ? " &middot; analysis date: " + analysisDate : ""),
                     "color: var(--sk-text-muted); font-size: 13px; margin: 4px 0 0 10px;");
 
+            ContributorsReportUtils.addActivityRowToggles(indexReport, ContributorsReportUtils.hasAiCoAuthoredCommits(contributorsAnalysisResults));
+
             boolean fade = contributorsAnalysisResults.getCommitsCount30Days() == 0;
             Map<String, Set<String>> pathsByScope = ScopePaths.byScope(analysisResults.getCodeConfiguration());
             Set<String> allScopePaths = new HashSet<>();
@@ -180,7 +182,9 @@ class ReportActivityTab {
         // hover tooltip, and each icon links to its detailed report (no leading summary columns). The scope
         // toggle swaps the whole panel (per-scope language icons + chart-with-summary) per scope. Build
         // chart panels (scopes present, then "All" last); each gets an ActivitySummary for its scope and
-        // its own language icons (that scope's aspect extensions) rendered inside the panel.
+        // its own language icons (that scope's aspect extensions) rendered inside the panel. Each panel
+        // now also has a granularity selector (Year default, then Month / Week / Day) over that scope's
+        // time-slot lists.
         java.util.LinkedHashMap<String, Runnable> scopePanels = new java.util.LinkedHashMap<>();
         ContributorsReportUtils.SCOPE_LABELS.forEach((scope, label) -> {
             List<ContributionTimeSlot> perYearScope = contributorsAnalysisResults.getContributorsPerYearByScope().get(scope);
@@ -188,28 +192,55 @@ class ReportActivityTab {
                 // Pad with empty trailing years so this scope's x-axis matches the all-scope graph.
                 padTrailingYears(perYearScope);
                 ContributorsReportUtils.ActivitySummary summary = ContributorsReportUtils.buildActivitySummary(contributorsAnalysisResults, scope);
-                scopePanels.put(label, () -> {
-                    ReportFileExporter.addScopeLanguageIcons(indexReport, analysisResults, scope);
-                    ContributorsReportUtils.addContributorsPerTimeSlot(indexReport, perYearScope, 20, true, true, 8, fade, summary);
-                });
+                scopePanels.put(label, () -> addOverviewActivity(indexReport, analysisResults, contributorsAnalysisResults,
+                        scope, perYearScope, summary, fade,
+                        contributorsAnalysisResults.getContributorsPerMonthByScope().getOrDefault(scope, new java.util.ArrayList<>()),
+                        contributorsAnalysisResults.getContributorsPerWeekByScope().getOrDefault(scope, new java.util.ArrayList<>()),
+                        contributorsAnalysisResults.getContributorsPerDayByScope().getOrDefault(scope, new java.util.ArrayList<>())));
             }
         });
         ContributorsReportUtils.ActivitySummary allSummary = ContributorsReportUtils.buildActivitySummary(contributorsAnalysisResults, null);
-        scopePanels.put("All", () -> {
-            ReportFileExporter.addScopeLanguageIcons(indexReport, analysisResults, "All");
-            ContributorsReportUtils.addContributorsPerTimeSlot(indexReport, contributorsPerYear, 20, true, true, 8, fade, allSummary);
-        });
+        scopePanels.put("All", () -> addOverviewActivity(indexReport, analysisResults, contributorsAnalysisResults,
+                null, contributorsPerYear, allSummary, fade,
+                contributorsAnalysisResults.getContributorsPerMonth(), contributorsAnalysisResults.getContributorsPerWeek(),
+                contributorsAnalysisResults.getContributorsPerDay()));
+
+        ContributorsReportUtils.addActivityRowToggles(indexReport, ContributorsReportUtils.hasAiCoAuthoredCommits(contributorsAnalysisResults));
 
         indexReport.startTable("margin-bottom: -20px; border-top: 1px dashed grey; border-bottom: 1px dashed grey; padding-top: 10px; margin-top: 10px; margin-bottom: 10px;");
         indexReport.startTableRow();
         indexReport.startTableCell("border: none");
-        // Scope selector (one tab per present scope, then "All" last) above the per-year activity
-        // graph. Scope tabs appear only when the analysis carried that scope's time slots (older
-        // analyses have none). Main is the default-visible tab (first entry); "All" goes last.
+        // Scope selector (one tab per present scope, then "All" last) above the activity graph. Scope
+        // tabs appear only when the analysis carried that scope's time slots (older analyses have none).
+        // Main is the default-visible tab (first entry); "All" goes last.
         ContributorsReportUtils.addScopeToggle(indexReport, "summary_activity_scope", scopePanels);
         indexReport.endTableCell();
         indexReport.endTableRow();
         indexReport.endTable();
+    }
+
+    // One scope's Overview activity panel: the scope's language icons, then a Year/Month/Week/Day
+    // granularity selector (Year default) over that scope's time-slot lists. scope == null means "All".
+    private static void addOverviewActivity(RichTextReport indexReport, CodeAnalysisResults analysisResults,
+                                            ContributorsAnalysisResults analysis, String scope,
+                                            List<ContributionTimeSlot> perYear, ContributorsReportUtils.ActivitySummary summary, boolean fade,
+                                            List<ContributionTimeSlot> perMonth, List<ContributionTimeSlot> perWeek,
+                                            List<ContributionTimeSlot> perDay) {
+        ReportFileExporter.addScopeLanguageIcons(indexReport, analysisResults, scope == null ? "All" : scope);
+
+        java.util.LinkedHashMap<String, Runnable> granularityPanels = new java.util.LinkedHashMap<>();
+        granularityPanels.put("Year", () ->
+                ContributorsReportUtils.addContributorsPerTimeSlot(indexReport, perYear, 20, true, true, 8, fade, summary));
+        if (!isEmpty(perMonth)) {
+            granularityPanels.put("Month", () -> CommitsReportGenerator.addPerMonthDiagram(indexReport, analysis, perMonth));
+        }
+        if (!isEmpty(perWeek)) {
+            granularityPanels.put("Week", () -> CommitsReportGenerator.addPerWeekDiagram(indexReport, analysis, perWeek));
+        }
+        if (!isEmpty(perDay)) {
+            granularityPanels.put("Day", () -> CommitsReportGenerator.addPerDayDiagram(indexReport, analysis, perDay));
+        }
+        ContributorsReportUtils.addScopeToggle(indexReport, "summary_activity_granularity_" + (scope == null ? "all" : scope), granularityPanels);
     }
 
     // Wraps the Per Month / Per Week / Per Day activity diagrams (for the selected scope) in a collapsed

@@ -213,6 +213,43 @@ public class ContributorsReportUtils {
                 + "</script>");
     }
 
+    /** Whether any per-year slot has an AI co-authored commit (the AI row and its checkbox are only shown then). */
+    public static boolean hasAiCoAuthoredCommits(ContributorsAnalysisResults analysis) {
+        for (ContributionTimeSlot slot : analysis.getContributorsPerYear()) {
+            if (slot != null && slot.getAiCoAuthoredCommitsCount() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The checkboxes above the activity charts that reveal the rows hidden by default: the AI agent
+     * commits and the files-per-commit rows. One call per page (the Overview and Activity tabs may both
+     * carry a set on the index page); the script syncs every checkbox of a kind via body classes, so the
+     * choice applies to every chart on the page. {@code showAi} drops the AI checkbox when there are no
+     * AI co-authored commits at all.
+     */
+    public static void addActivityRowToggles(RichTextReport report, boolean showAi) {
+        report.addHtmlContent("<div style='margin: 14px 10px 0 10px; font-size: 85%; color: var(--sk-text-muted, grey);'>"
+                + "Show in activity charts:"
+                + (showAi
+                        ? "<label style='margin-left: 12px; cursor: pointer;'><input type='checkbox' data-sk-activity-toggle='ai' "
+                        + "onchange='sokratesToggleActivityRows(this)' style='vertical-align: middle;'> AI agent commits</label>"
+                        : "")
+                + "<label style='margin-left: 12px; cursor: pointer;'><input type='checkbox' data-sk-activity-toggle='files' "
+                + "onchange='sokratesToggleActivityRows(this)' style='vertical-align: middle;'> files per commit</label>"
+                + "</div>");
+        report.addHtmlContent("<script>"
+                + "function sokratesToggleActivityRows(cb) {"
+                + "  var kind = cb.getAttribute('data-sk-activity-toggle');"
+                + "  var show = cb.checked;"
+                + "  document.querySelectorAll('input[data-sk-activity-toggle=\"' + kind + '\"]').forEach(function (other) { other.checked = show; });"
+                + "  document.body.classList.toggle(kind === 'ai' ? 'sk-show-activity-ai' : 'sk-show-activity-files', show);"
+                + "}"
+                + "</script>");
+    }
+
     public static void addContributorsSection(CodeAnalysisResults analysisResults, RichTextReport report) {
         ContributorsAnalysisResults contributorsAnalysisResults = analysisResults.getContributorsAnalysisResults();
         List<Contributor> contributors = contributorsAnalysisResults.getContributors();
@@ -282,16 +319,20 @@ public class ContributorsReportUtils {
         String cellStyle = barCellStyle(showTimeSlot, padding);
 
         addBarRow(report, slots, cellStyle, showTimeSlot, "change", "number of files changed per commit", SummaryMetric.FILE_UPDATES, iconVAlign, fade, summary,
+                "sk-activity-files-per-commit",
                 ContributionTimeSlot::getFileUpdatesCount, (timeSlot, count) -> addFileUpdatesBars(report, timeSlot, count, maxFileUpdatesCount));
         addBarRow(report, slots, cellStyle, showTimeSlot, "commits", "number of commits", SummaryMetric.COMMITS, iconVAlign, fade, summary,
+                null,
                 ContributionTimeSlot::getCommitsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "darkgrey", count, maxCommits));
         if (hasAiCommits) {
             // Same scale as the commits row above, so the bar reads as the AI share of commits.
             addBarRow(report, slots, cellStyle, showTimeSlot, "bot", "number of commits with an AI coding agent co-author (from commit trailers such as Co-authored-by)", SummaryMetric.AI_COMMITS, iconVAlign, fade, summary,
+                    "sk-activity-ai",
                     ContributionTimeSlot::getAiCoAuthoredCommitsCount, (timeSlot, count) -> addBar(report, aiCommitsTitle(timeSlot, count), "#b39ddb", count, maxCommits));
         }
         if (showContributors) {
             addBarRow(report, slots, cellStyle, showTimeSlot, "contributors", "number of contributors", SummaryMetric.CONTRIBUTORS, iconVAlign, fade, summary,
+                    null,
                     ContributionTimeSlot::getContributorsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "skyblue", count, maxContributors));
         }
         if (showTimeSlot) {
@@ -315,12 +356,18 @@ public class ContributorsReportUtils {
     /**
      * One metric row of the activity table: the metric icon, the summary cell, then one cell per
      * time slot with the count (when the time axis is shown) and the bars {@code bars} draws for it;
-     * a null slot (a gap in the history) gets a thin grey line.
+     * a null slot (a gap in the history) gets a thin grey line. {@code rowClass} (nullable) is added
+     * to the {@code <tr>} so the row can be hidden by default and revealed by a checkbox.
      */
     private static void addBarRow(RichTextReport report, List<ContributionTimeSlot> slots, String cellStyle, boolean showTimeSlot,
                                   String icon, String description, SummaryMetric metric, String iconVAlign, boolean fade, ActivitySummary summary,
+                                  String rowClass,
                                   ToIntFunction<ContributionTimeSlot> value, ObjIntConsumer<ContributionTimeSlot> bars) {
-        report.startTableRow();
+        if (rowClass == null) {
+            report.startTableRow();
+        } else {
+            report.addHtmlContent("<tr class='" + rowClass + "'>");
+        }
         addMetricIconCell(report, icon, iconVAlign, fade, description, summary, metric);
         addSummaryCell(report, summary, metric, fade);
         for (ContributionTimeSlot timeSlot : slots) {

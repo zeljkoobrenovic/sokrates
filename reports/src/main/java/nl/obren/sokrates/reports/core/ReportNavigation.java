@@ -258,11 +258,12 @@ public class ReportNavigation {
                     .append("oninput='sokratesFilterNav(this.value)'><kbd class='sk-kbd'>⌘K</kbd></div>\n");
             html.append("<div class='sk-nav-empty' hidden>No matching pages</div>\n");
         }
-        // Each group label opens and closes its items (all open by default; ReportShell remembers the closed ones).
+        // Each group label opens and closes its items (open by default; a group marked collapsed starts
+        // closed. ReportShell remembers the ones the user closes).
         groups.forEach(group -> {
             String label = HtmlEscapeUtils.escape(group.label);
-            html.append("<div class='sk-nav-group' data-sk-group='").append(label).append("'>\n");
-            html.append("<button type='button' class='sk-nav-group-label' aria-expanded='true' onclick='sokratesToggleNavGroup(this)'>")
+            html.append("<div class='sk-nav-group" + (group.collapsed ? " sk-closed" : "") + "' data-sk-group='").append(label).append("'>\n");
+            html.append("<button type='button' class='sk-nav-group-label' aria-expanded='" + (group.collapsed ? "false" : "true") + "' onclick='sokratesToggleNavGroup(this)'>")
                     .append("<span>").append(label).append("</span>")
                     .append("<svg class='sk-nav-chevron' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' ")
                     .append("stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M6 9l6 6 6-6'/></svg></button>\n");
@@ -293,9 +294,16 @@ public class ReportNavigation {
     public static class Group {
         private final String label;
         private final List<Item> items = new ArrayList<>();
+        private boolean collapsed = false;
 
         Group(String label) {
             this.label = label;
+        }
+
+        /** Marks the group collapsed by default (its items hidden until the label is clicked). */
+        public Group setCollapsed(boolean collapsed) {
+            this.collapsed = collapsed;
+            return this;
         }
 
         public Group addItem(String id, String label, String href, String icon) {
