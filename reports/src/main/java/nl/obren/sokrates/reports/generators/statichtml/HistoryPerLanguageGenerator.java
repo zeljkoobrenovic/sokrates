@@ -113,7 +113,15 @@ public class HistoryPerLanguageGenerator {
             }
         });
 
-        this.max = Math.max(1, mergedHistory.stream().mapToInt(value -> getValue(value)).max().orElse(0));
+        if (mode == Mode.CHURN) {
+            // The diverging churn chart scales both sides against the largest single-side value, so
+            // equal additions and deletions draw equal lengths.
+            this.max = Math.max(1, mergedHistory.stream()
+                    .mapToInt(value -> Math.max(value.getLinesAdded(), value.getLinesDeleted()))
+                    .max().orElse(0));
+        } else {
+            this.max = Math.max(1, mergedHistory.stream().mapToInt(value -> getValue(value)).max().orElse(0));
+        }
         this.firstYear = mergedHistory.stream().mapToInt(value -> getYearInteger(value)).min().orElse(0);
     }
 
@@ -188,14 +196,18 @@ public class HistoryPerLanguageGenerator {
     }
 
     private void addCell(String name, int year) {
+        if (mode == Mode.CHURN) {
+            addChurnCell(name, year);
+            return;
+        }
         Integer value = getCommitsCount(name, year);
         boolean recent = year >= currentYear - 1;
         if (value != null) {
             int height = 1 + (int) (64.0 * value.intValue() / max);
             report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: bottom");
-            report.addContentInDiv(formatValue(value.intValue()),
+            report.addContentInDiv("" + value.intValue(),
                     "margin: auto; color: grey; font-size: 60%");
-            report.addContentInDivWithTooltip("", cellTitle(name, year, value.intValue()),
+            report.addContentInDivWithTooltip("", name + " " + year + ": " + value.intValue(),
                     "margin: auto; width: 32px; " +
                             "background-color: " + getBackgroundColor() + "; " +
                             "opacity: " + (recent ? "1.0" : "0.5") + "; " +
@@ -209,19 +221,48 @@ public class HistoryPerLanguageGenerator {
         }
     }
 
-    // Churn counts can run into the thousands, so they are abbreviated (e.g. 1.2K); the small
-    // commit/contributor counts stay as plain integers, as before.
-    private String formatValue(int value) {
-        return mode == Mode.CHURN ? FormattingUtils.getSmallTextForNumber(value) : "" + value;
-    }
+    // The churn cell is a diverging bar like the per-year/per-month churn charts: additions grow UP
+    // (green) from a centred zero baseline with the +added count above the bar, deletions grow DOWN
+    // (red) below it with the -deleted count under. Both sides share one scale (the largest
+    // single-side value) so equal magnitudes draw equal lengths.
+    private static final String CHURN_ADDED_COLOR = "#2e7d32";
+    private static final String CHURN_DELETED_COLOR = "#c62828";
+    private static final int CHURN_HALF_HEIGHT = 32;
+    private static final int CHURN_LABEL_HEIGHT = 12;
 
-    private String cellTitle(String name, int year, int value) {
-        if (mode == Mode.CHURN) {
-            int added = sumLines(name, year, true);
-            int deleted = sumLines(name, year, false);
-            return name + " " + year + ": +" + added + " / -" + deleted + " lines";
+    private void addChurnCell(String name, int year) {
+        if (getCommitsCount(name, year) == null) {
+            report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: middle");
+            report.addContentInDivWithTooltip("", "",
+                    "margin: auto; width: 32px; background-color: lightgrey; height: 1px");
+            report.endTableCell();
+            return;
         }
-        return name + " " + year + ": " + value;
+        boolean recent = year >= currentYear - 1;
+        int added = sumLines(name, year, true);
+        int deleted = sumLines(name, year, false);
+        int heightAdded = added > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * added / (double) max) : 0;
+        int heightDeleted = deleted > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * deleted / (double) max) : 0;
+        String title = name + " " + year + ": +" + added + " / -" + deleted + " lines";
+        String addedLabel = added > 0 ? "+" + FormattingUtils.getSmallTextForNumber(added) : "&nbsp;";
+        String deletedLabel = deleted > 0 ? "-" + FormattingUtils.getSmallTextForNumber(deleted) : "&nbsp;";
+        String opacity = recent ? "1.0" : "0.5";
+
+        report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: middle");
+        report.addHtmlContent("<div title='" + title + "' style='height: " + (CHURN_HALF_HEIGHT + CHURN_LABEL_HEIGHT)
+                + "px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center'>");
+        report.addHtmlContent("<div style='height: " + CHURN_LABEL_HEIGHT + "px; font-size: 70%; line-height: " + CHURN_LABEL_HEIGHT
+                + "px; white-space: nowrap; color: " + CHURN_ADDED_COLOR + "'>" + addedLabel + "</div>");
+        report.addHtmlContent("<div style='width: 100%; background-color: " + CHURN_ADDED_COLOR + "; opacity: " + opacity + "; height: " + heightAdded + "px'></div>");
+        report.addHtmlContent("</div>");
+        report.addHtmlContent("<div style='width: 100%; height: 1px; background-color: #999999'></div>");
+        report.addHtmlContent("<div title='" + title + "' style='height: " + (CHURN_HALF_HEIGHT + CHURN_LABEL_HEIGHT)
+                + "px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center'>");
+        report.addHtmlContent("<div style='width: 100%; background-color: " + CHURN_DELETED_COLOR + "; opacity: " + opacity + "; height: " + heightDeleted + "px'></div>");
+        report.addHtmlContent("<div style='height: " + CHURN_LABEL_HEIGHT + "px; font-size: 70%; line-height: " + CHURN_LABEL_HEIGHT
+                + "px; white-space: nowrap; color: " + CHURN_DELETED_COLOR + "'>" + deletedLabel + "</div>");
+        report.addHtmlContent("</div>");
+        report.endTableCell();
     }
 
     private int sumLines(String name, int year, boolean added) {
@@ -232,16 +273,7 @@ public class HistoryPerLanguageGenerator {
     }
 
     private String getBackgroundColor() {
-        switch (mode) {
-            case COMMITS:
-                return "var(--sk-text, #343434)";
-            case CONTRIBUTORS:
-                return "skyblue";
-            case CHURN:
-                return "purple";
-            default:
-                return "var(--sk-text, #343434)";
-        }
+        return mode == Mode.COMMITS ? "var(--sk-text, #343434)" : "skyblue";
     }
 
     private Integer getCommitsCount(String name, int year) {

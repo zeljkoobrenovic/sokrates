@@ -127,7 +127,8 @@ class ReportActivityTab {
         }
     }
 
-    // Commits and contributors per year for each file extension, over the history of the scope's files.
+    // Commits, contributors and churn per year for each file extension, over the history of the scope's
+    // files, shown as tabs (Churn, Commits, Contributors) instead of one chart after another.
     private static void addPerFileExtensionSection(RichTextReport indexReport, CodeAnalysisResults analysisResults, String scopeLabel,
                                                    java.util.function.Predicate<String> lowercasePathFilter, List<String> extensions) {
         List<HistoryPerExtension> historyPerExtensionPerYear = analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerYear(lowercasePathFilter);
@@ -137,43 +138,43 @@ class ReportActivityTab {
         String which = "All".equals(scopeLabel) ? "all files in the history" : HtmlEscapeUtils.escape(scopeLabel.toLowerCase()) + " files";
         indexReport.startSection("Per File Extension", "Commits, contributors and churn per year for each file extension, " + which + ".");
 
+        boolean hasChurn = historyPerExtensionPerYear.stream().anyMatch(h -> h.getChurn() > 0);
+
+        java.util.LinkedHashMap<String, Runnable> panels = new java.util.LinkedHashMap<>();
+        // Churn first when the history carried line-churn data; older exports have none, so it is omitted.
+        if (hasChurn) {
+            panels.put("Churn", () -> addPerExtensionChart(indexReport, "lines_churn", "churn", historyPerExtensionPerYear, extensions));
+        }
+        panels.put("Commits", () -> addPerExtensionChart(indexReport, "commits", "commits", historyPerExtensionPerYear, extensions));
+        panels.put("Contributors", () -> addPerExtensionChart(indexReport, "contributors", "contributors", historyPerExtensionPerYear, extensions));
+
+        ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_" + scopeLabel, panels);
+
+        indexReport.endSection();
+    }
+
+    // One metric's per-extension chart: the metric icon and label on the left, the year-by-extension
+    // table on the right (the same layout the section used to stack for all three metrics).
+    private static void addPerExtensionChart(RichTextReport indexReport, String icon, String label,
+                                             List<HistoryPerExtension> historyPerExtensionPerYear, List<String> extensions) {
         indexReport.startTable();
         indexReport.startTableRow();
-        indexReport.addTableCell(ReportFileExporter.getIconSvg("commits") + "<div style='font-size: 80%'>commits</div>", "border: none; text-align: center");
+        indexReport.addTableCell(ReportFileExporter.getIconSvg(icon) + "<div style='font-size: 80%'>" + label + "</div>", "border: none; text-align: center");
         indexReport.startTableCell("border: none");
-        HistoryPerLanguageGenerator.getInstanceCommits(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
-        indexReport.endTableCell();
-        indexReport.endTableRow();
-
-        indexReport.startTableRow();
-        indexReport.addTableCell("&nbsp;", "border: none");
-        indexReport.addTableCell("&nbsp;", "border: none");
-        indexReport.endTableRow();
-
-        indexReport.startTableRow();
-        indexReport.addTableCell(ReportFileExporter.getIconSvg("contributors") + "<div style='font-size: 80%'>contributors</div>", "border: none; text-align: center");
-        indexReport.startTableCell("border: none");
-        HistoryPerLanguageGenerator.getInstanceContributors(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
-        indexReport.endTableCell();
-        indexReport.endTableRow();
-
-        // The churn row only when the history carried line-churn data; older exports have none and
-        // would render an all-zero row.
-        if (historyPerExtensionPerYear.stream().anyMatch(h -> h.getChurn() > 0)) {
-            indexReport.startTableRow();
-            indexReport.addTableCell("&nbsp;", "border: none");
-            indexReport.addTableCell("&nbsp;", "border: none");
-            indexReport.endTableRow();
-
-            indexReport.startTableRow();
-            indexReport.addTableCell(ReportFileExporter.getIconSvg("lines_churn") + "<div style='font-size: 80%'>churn</div>", "border: none; text-align: center");
-            indexReport.startTableCell("border: none");
-            HistoryPerLanguageGenerator.getInstanceChurn(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
-            indexReport.endTableCell();
-            indexReport.endTableRow();
+        switch (label) {
+            case "churn":
+                HistoryPerLanguageGenerator.getInstanceChurn(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                break;
+            case "commits":
+                HistoryPerLanguageGenerator.getInstanceCommits(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                break;
+            default:
+                HistoryPerLanguageGenerator.getInstanceContributors(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                break;
         }
+        indexReport.endTableCell();
+        indexReport.endTableRow();
         indexReport.endTable();
-        indexReport.endSection();
     }
 
     static void addSummaryActivityTable(CodeAnalysisResults analysisResults, RichTextReport indexReport) {
