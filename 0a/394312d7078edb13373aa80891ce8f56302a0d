@@ -1,0 +1,34 @@
+CHANGELOG.md
+  h_f6c4aeafc1bdc6 6-26
+CLAUDE.md
+  h_f6c4aeafc1bdc6 126,228
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportActivityTab.java
+  h_f6c4aeafc1bdc6 47-48,185-187,195-199,203-208,213-215,222-245
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportFileExporter.java
+  h_f6c4aeafc1bdc6 669
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportNavigation.java
+  h_f6c4aeafc1bdc6 261-262,265-266,297,303-308
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportShell.java
+  h_f6c4aeafc1bdc6 74-78
+reports/src/main/java/nl/obren/sokrates/reports/generators/explorers/AiInsightsExplorerGenerator.java
+  h_f6c4aeafc1bdc6 235,247
+reports/src/main/java/nl/obren/sokrates/reports/generators/statichtml/CommitsReportGenerator.java
+  h_f6c4aeafc1bdc6 87
+reports/src/main/java/nl/obren/sokrates/reports/generators/statichtml/ContributorsReportUtils.java
+  h_f6c4aeafc1bdc6 216-252,322,325,330,335,359-360,364,366-370
+reports/src/test/java/nl/obren/sokrates/reports/core/ReportNavigationTest.java
+  h_f6c4aeafc1bdc6 158-169
+reports/src/test/java/nl/obren/sokrates/reports/generators/statichtml/ContributorsReportUtilsSummaryTooltipTest.java
+  h_f6c4aeafc1bdc6 112-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0a394312d7078edb13373aa80891ce8f56302a0d",
+  "prompts": {},
+  "humans": {
+    "h_f6c4aeafc1bdc6": {
+      "author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
