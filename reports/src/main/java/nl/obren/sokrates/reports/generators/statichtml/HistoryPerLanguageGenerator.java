@@ -187,7 +187,12 @@ public class HistoryPerLanguageGenerator {
 
     private void addExtensionRow(String extension) {
         report.startTableRow();
-        report.addTableCell(DataImageUtils.getLangDataImageDiv30(extension), "text-align: center; color: grey; font-size: 80%; vertical-align: bottom; border: none;");
+        // The churn chart's diverging bars are centred on their baseline, so the row is tall and its
+        // content sits in the middle: align the icon with the (middle-aligned) extension label on the
+        // right, not with the bottom, where it would hang far below the text. The commit/contributor
+        // charts grow their bars up from the bottom, so there the icon stays bottom-aligned.
+        String iconVAlign = mode == Mode.CHURN ? "middle" : "bottom";
+        report.addTableCell(DataImageUtils.getLangDataImageDiv30(extension), "text-align: center; color: grey; font-size: 80%; vertical-align: " + iconVAlign + "; border: none;");
         for (int year = endYear(); year >= startYear(); year--) {
             addCell(extension, year);
         }
