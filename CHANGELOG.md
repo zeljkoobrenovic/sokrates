@@ -3,6 +3,14 @@
 User-visible behaviour changes, newest first. `:latest` of the Docker image and the `master` branch carry
 everything listed under the most recent date.
 
+## 2026-12-14
+
+### The Analyses sidebar group stays open
+
+The repository sidebar's Analyses group is no longer collapsed by default. It now stays open like the other
+groups, so the report you are on is always visible and highlighted in the menu. (A user can still collapse it,
+and that choice is remembered.)
+
 ## 2026-12-13
 
 ### The repository Overview shows activity per month, week and day too

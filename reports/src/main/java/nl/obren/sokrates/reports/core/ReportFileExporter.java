@@ -74,7 +74,7 @@ public class ReportFileExporter {
         indexReport.addTab("overview", "Overview", true);
         indexReport.addTab("highlights", "Highlights", false);
         indexReport.addTab("quality", "Analysis Summary", false);
-        indexReport.addTab("structure", "Structure", false);
+        indexReport.addTab("structure", "Folder Structure", false);
         indexReport.addTab("commits", "Activity", false);
         indexReport.addTab("files", "Files", false);
         indexReport.addTab("units", "Units*", false);
@@ -644,7 +644,7 @@ public class ReportFileExporter {
         // The Overview's header shows the configured name and logo; "At a Glance" and its icon when there are none.
         navigation.setPageTitle("overview", metadata.getName());
         navigation.setPageIcon("overview", metadata.getLogoLink());
-        report.addTabItem("structure", "Structure", "index.html#structure", "structure",
+        report.addTabItem("structure", "Folder Structure", "index.html#structure", "structure",
                 "The codebase as nested circles: folders and files sized by lines of code, colored by scope or risk.");
         report.addTabItem("commits", "Activity", "index.html#commits", "activity",
                 "Commits, contributors and code churn over time, per year, month, week and day.");
@@ -666,7 +666,6 @@ public class ReportFileExporter {
         explorers.addTabItem("ai-cost", "AI Cost Estimator*", "index.html#ai-cost", "cost",
                 "*An educational tool, not an exact estimate: how AI coding costs build up, and where your levers to control them are.");
         ReportNavigation.Group analyses = navigation.addGroup("Analyses");
-        analyses.setCollapsed(true);
         analyses.addTabItem("quality", "Analysis Overview", "index.html#quality", "analyses",
                 "A short summary of every analysis, with links to the full reports.");
         for (String[] entry : getReportsList(analysisResults, sokratesConfigFolder)) {
