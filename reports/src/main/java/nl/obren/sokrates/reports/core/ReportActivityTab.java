@@ -163,25 +163,21 @@ class ReportActivityTab {
         java.util.LinkedHashMap<String, Runnable> panels = new java.util.LinkedHashMap<>();
         // Churn first when the history carried line-churn data; older exports have none, so it is omitted.
         if (hasChurn) {
-            panels.put("Churn", () -> addPerExtensionChart(indexReport, "lines_churn", "churn", data, extensions, granularity));
+            panels.put("Churn", () -> addPerExtensionChart(indexReport, "churn", data, extensions, granularity));
         }
-        panels.put("Commits", () -> addPerExtensionChart(indexReport, "commits", "commits", data, extensions, granularity));
-        panels.put("Contributors", () -> addPerExtensionChart(indexReport, "contributors", "contributors", data, extensions, granularity));
+        panels.put("Commits", () -> addPerExtensionChart(indexReport, "commits", data, extensions, granularity));
+        panels.put("Contributors", () -> addPerExtensionChart(indexReport, "contributors", data, extensions, granularity));
 
         ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_metric_" + scopeLabel + "_" + granularity.name().toLowerCase(), panels);
     }
 
-    // One metric's per-extension chart: the metric icon and label on the left, the per-time-slot
-    // table on the right.
-    private static void addPerExtensionChart(RichTextReport indexReport, String icon, String label,
+    // One metric's per-extension chart. The metric is already identified by the tab label above, so
+    // the chart itself carries no icon/label column.
+    private static void addPerExtensionChart(RichTextReport indexReport, String metric,
                                              List<HistoryPerExtension> data, List<String> extensions,
                                              HistoryPerLanguageGenerator.Granularity granularity) {
-        indexReport.startTable();
-        indexReport.startTableRow();
-        indexReport.addTableCell(ReportFileExporter.getIconSvg(icon) + "<div style='font-size: 80%'>" + label + "</div>", "border: none; text-align: center");
-        indexReport.startTableCell("border: none");
         HistoryPerLanguageGenerator generator;
-        switch (label) {
+        switch (metric) {
             case "churn":
                 generator = HistoryPerLanguageGenerator.getInstanceChurn(data, extensions);
                 break;
@@ -194,9 +190,6 @@ class ReportActivityTab {
         }
         generator.setGranularity(granularity);
         generator.addHistoryPerLanguage(indexReport);
-        indexReport.endTableCell();
-        indexReport.endTableRow();
-        indexReport.endTable();
     }
 
     static void addSummaryActivityTable(CodeAnalysisResults analysisResults, RichTextReport indexReport) {
