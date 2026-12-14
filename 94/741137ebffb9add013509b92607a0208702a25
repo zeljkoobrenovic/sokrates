@@ -1,0 +1,14 @@
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportActivityTab.java
+  h_f6c4aeafc1bdc6 166,168-169,174-176,180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "94741137ebffb9add013509b92607a0208702a25",
+  "prompts": {},
+  "humans": {
+    "h_f6c4aeafc1bdc6": {
+      "author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
