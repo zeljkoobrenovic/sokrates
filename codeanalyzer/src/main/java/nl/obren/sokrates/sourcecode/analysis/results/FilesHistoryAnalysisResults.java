@@ -291,33 +291,50 @@ public class FilesHistoryAnalysisResults {
      * path passes the filter (e.g. one scope's paths, see ScopePaths). Needs the history of this run.
      */
     public List<HistoryPerExtension> getHistoryPerExtensionPerYear(java.util.function.Predicate<String> lowercasePathFilter) {
+        return getHistoryPerExtensionPerTimeSlot(lowercasePathFilter, DateUtils::getYear);
+    }
+
+    /** As {@link #getHistoryPerExtensionPerYear}, but per calendar month ("yyyy-MM"). */
+    public List<HistoryPerExtension> getHistoryPerExtensionPerMonth(java.util.function.Predicate<String> lowercasePathFilter) {
+        return getHistoryPerExtensionPerTimeSlot(lowercasePathFilter, DateUtils::getMonth);
+    }
+
+    /** As {@link #getHistoryPerExtensionPerYear}, but per week (keyed by the week's Monday, "yyyy-MM-dd"). */
+    public List<HistoryPerExtension> getHistoryPerExtensionPerWeek(java.util.function.Predicate<String> lowercasePathFilter) {
+        return getHistoryPerExtensionPerTimeSlot(lowercasePathFilter, DateUtils::getWeekMonday);
+    }
+
+    private List<HistoryPerExtension> getHistoryPerExtensionPerTimeSlot(java.util.function.Predicate<String> lowercasePathFilter,
+                                                                        java.util.function.Function<String, String> slotOf) {
         Map<String, HistoryPerExtension> map = new HashMap<>();
-        Map<String, Set<String>> contributorsPerExtensionAndYear = new HashMap<>();
-        Map<String, Set<String>> commitsPerExtensionAndYear = new HashMap<>();
+        Map<String, Set<String>> contributorsPerExtensionAndSlot = new HashMap<>();
+        Map<String, Set<String>> commitsPerExtensionAndSlot = new HashMap<>();
         this.history.stream()
                 .filter(item -> item.getPath() != null && lowercasePathFilter.test(item.getPath().toLowerCase()))
                 .forEach(item -> {
             String extension = ExtensionGroupExtractor.getExtension(item.getPath());
             item.getCommits().forEach(commit -> {
-                String date = commit.getDate();
-                String year = DateUtils.getYear(date);
-                String key = extension + "::" + year;
+                String slot = slotOf.apply(commit.getDate());
+                if (slot.isEmpty()) {
+                    return;
+                }
+                String key = extension + "::" + slot;
                 if (!map.containsKey(key)) {
-                    map.put(key, new HistoryPerExtension(extension, year, 0));
+                    map.put(key, new HistoryPerExtension(extension, slot, 0));
                 }
 
-                if (!commitsPerExtensionAndYear.containsKey(key)) {
-                    commitsPerExtensionAndYear.put(key, new HashSet<>());
+                if (!commitsPerExtensionAndSlot.containsKey(key)) {
+                    commitsPerExtensionAndSlot.put(key, new HashSet<>());
                 }
-                commitsPerExtensionAndYear.get(key).add(commit.getId());
+                commitsPerExtensionAndSlot.get(key).add(commit.getId());
 
-                if (!contributorsPerExtensionAndYear.containsKey(key)) {
-                    contributorsPerExtensionAndYear.put(key, new HashSet<>());
+                if (!contributorsPerExtensionAndSlot.containsKey(key)) {
+                    contributorsPerExtensionAndSlot.put(key, new HashSet<>());
                 }
-                contributorsPerExtensionAndYear.get(key).add(commit.getEmail());
+                contributorsPerExtensionAndSlot.get(key).add(commit.getEmail());
 
-                map.get(key).setCommitsCount(commitsPerExtensionAndYear.get(key).size());
-                map.get(key).getContributors().addAll(contributorsPerExtensionAndYear.get(key));
+                map.get(key).setCommitsCount(commitsPerExtensionAndSlot.get(key).size());
+                map.get(key).getContributors().addAll(contributorsPerExtensionAndSlot.get(key));
                 map.get(key).setLinesAdded(map.get(key).getLinesAdded() + commit.getLinesAdded());
                 map.get(key).setLinesDeleted(map.get(key).getLinesDeleted() + commit.getLinesDeleted());
             });

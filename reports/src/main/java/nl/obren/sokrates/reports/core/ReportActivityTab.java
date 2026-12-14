@@ -127,51 +127,73 @@ class ReportActivityTab {
         }
     }
 
-    // Commits, contributors and churn per year for each file extension, over the history of the scope's
-    // files, shown as tabs (Churn, Commits, Contributors) instead of one chart after another.
+    // Commits, contributors and churn per file extension, over the history of the scope's files, with
+    // a Year/Month/Week granularity selector and, inside each, metric tabs (Churn, Commits, Contributors).
     private static void addPerFileExtensionSection(RichTextReport indexReport, CodeAnalysisResults analysisResults, String scopeLabel,
                                                    java.util.function.Predicate<String> lowercasePathFilter, List<String> extensions) {
-        List<HistoryPerExtension> historyPerExtensionPerYear = analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerYear(lowercasePathFilter);
-        if (historyPerExtensionPerYear.isEmpty()) {
+        List<HistoryPerExtension> perYear = analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerYear(lowercasePathFilter);
+        if (perYear.isEmpty()) {
             return;
         }
         String which = "All".equals(scopeLabel) ? "all files in the history" : HtmlEscapeUtils.escape(scopeLabel.toLowerCase()) + " files";
-        indexReport.startSection("Per File Extension", "Commits, contributors and churn per year for each file extension, " + which + ".");
+        indexReport.startSection("Per File Extension", "Commits, contributors and churn per file extension, " + which + ".");
 
-        boolean hasChurn = historyPerExtensionPerYear.stream().anyMatch(h -> h.getChurn() > 0);
+        java.util.LinkedHashMap<String, Runnable> granularityPanels = new java.util.LinkedHashMap<>();
+        granularityPanels.put("Year", () -> addPerExtensionMetricTabs(indexReport, scopeLabel, perYear, extensions,
+                HistoryPerLanguageGenerator.Granularity.YEAR));
+        granularityPanels.put("Month", () -> addPerExtensionMetricTabs(indexReport, scopeLabel,
+                analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerMonth(lowercasePathFilter), extensions,
+                HistoryPerLanguageGenerator.Granularity.MONTH));
+        granularityPanels.put("Week", () -> addPerExtensionMetricTabs(indexReport, scopeLabel,
+                analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerWeek(lowercasePathFilter), extensions,
+                HistoryPerLanguageGenerator.Granularity.WEEK));
 
-        java.util.LinkedHashMap<String, Runnable> panels = new java.util.LinkedHashMap<>();
-        // Churn first when the history carried line-churn data; older exports have none, so it is omitted.
-        if (hasChurn) {
-            panels.put("Churn", () -> addPerExtensionChart(indexReport, "lines_churn", "churn", historyPerExtensionPerYear, extensions));
-        }
-        panels.put("Commits", () -> addPerExtensionChart(indexReport, "commits", "commits", historyPerExtensionPerYear, extensions));
-        panels.put("Contributors", () -> addPerExtensionChart(indexReport, "contributors", "contributors", historyPerExtensionPerYear, extensions));
-
-        ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_" + scopeLabel, panels);
+        ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_granularity_" + scopeLabel, granularityPanels);
 
         indexReport.endSection();
     }
 
-    // One metric's per-extension chart: the metric icon and label on the left, the year-by-extension
-    // table on the right (the same layout the section used to stack for all three metrics).
+    // The metric tabs (Churn, Commits, Contributors) shown inside one granularity panel of the
+    // per-extension chart.
+    private static void addPerExtensionMetricTabs(RichTextReport indexReport, String scopeLabel,
+                                                  List<HistoryPerExtension> data, List<String> extensions,
+                                                  HistoryPerLanguageGenerator.Granularity granularity) {
+        boolean hasChurn = data.stream().anyMatch(h -> h.getChurn() > 0);
+
+        java.util.LinkedHashMap<String, Runnable> panels = new java.util.LinkedHashMap<>();
+        // Churn first when the history carried line-churn data; older exports have none, so it is omitted.
+        if (hasChurn) {
+            panels.put("Churn", () -> addPerExtensionChart(indexReport, "lines_churn", "churn", data, extensions, granularity));
+        }
+        panels.put("Commits", () -> addPerExtensionChart(indexReport, "commits", "commits", data, extensions, granularity));
+        panels.put("Contributors", () -> addPerExtensionChart(indexReport, "contributors", "contributors", data, extensions, granularity));
+
+        ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_metric_" + scopeLabel + "_" + granularity.name().toLowerCase(), panels);
+    }
+
+    // One metric's per-extension chart: the metric icon and label on the left, the per-time-slot
+    // table on the right.
     private static void addPerExtensionChart(RichTextReport indexReport, String icon, String label,
-                                             List<HistoryPerExtension> historyPerExtensionPerYear, List<String> extensions) {
+                                             List<HistoryPerExtension> data, List<String> extensions,
+                                             HistoryPerLanguageGenerator.Granularity granularity) {
         indexReport.startTable();
         indexReport.startTableRow();
         indexReport.addTableCell(ReportFileExporter.getIconSvg(icon) + "<div style='font-size: 80%'>" + label + "</div>", "border: none; text-align: center");
         indexReport.startTableCell("border: none");
+        HistoryPerLanguageGenerator generator;
         switch (label) {
             case "churn":
-                HistoryPerLanguageGenerator.getInstanceChurn(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                generator = HistoryPerLanguageGenerator.getInstanceChurn(data, extensions);
                 break;
             case "commits":
-                HistoryPerLanguageGenerator.getInstanceCommits(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                generator = HistoryPerLanguageGenerator.getInstanceCommits(data, extensions);
                 break;
             default:
-                HistoryPerLanguageGenerator.getInstanceContributors(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+                generator = HistoryPerLanguageGenerator.getInstanceContributors(data, extensions);
                 break;
         }
+        generator.setGranularity(granularity);
+        generator.addHistoryPerLanguage(indexReport);
         indexReport.endTableCell();
         indexReport.endTableRow();
         indexReport.endTable();

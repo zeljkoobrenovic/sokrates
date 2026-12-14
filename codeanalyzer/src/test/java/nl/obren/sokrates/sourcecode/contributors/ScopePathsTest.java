@@ -46,6 +46,41 @@ class ScopePathsTest {
         return history;
     }
 
+    private static CommitInfo commit(String id, String date, String email, int added, int deleted) {
+        CommitInfo commit = new CommitInfo(id, date);
+        commit.setEmail(email);
+        commit.setLinesAdded(added);
+        commit.setLinesDeleted(deleted);
+        return commit;
+    }
+
+    @Test
+    void perExtensionHistoryGroupsPerMonthAndWeek() {
+        FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
+        FileModificationHistory java = new FileModificationHistory("src/App.java");
+        // 2026-01-12 is a Monday: the two January commits share one week, the February one another.
+        java.setCommits(Arrays.asList(
+                commit("c1", "2026-01-12", "a@x", 5, 1),
+                commit("c2", "2026-01-13", "b@x", 7, 2),
+                commit("c3", "2026-02-02", "a@x", 3, 0)));
+        results.setHistory(Collections.singletonList(java));
+
+        List<HistoryPerExtension> perMonth = results.getHistoryPerExtensionPerMonth(path -> true);
+        assertEquals(2, perMonth.size(), "two distinct months");
+        HistoryPerExtension january = perMonth.stream().filter(h -> h.getYear().equals("2026-01")).findFirst().get();
+        assertEquals(2, january.getCommitsCount());
+        assertEquals(12, january.getLinesAdded());
+        assertEquals(3, january.getLinesDeleted());
+
+        List<HistoryPerExtension> perWeek = results.getHistoryPerExtensionPerWeek(path -> true);
+        assertEquals(2, perWeek.size(), "two distinct weeks");
+        assertTrue(perWeek.stream().allMatch(h -> h.getYear().matches("\\d{4}-\\d{2}-\\d{2}")), "week key is a Monday date");
+        HistoryPerExtension januaryWeek = perWeek.stream().filter(h -> h.getYear().equals("2026-01-12")).findFirst().get();
+        assertEquals(2, januaryWeek.getCommitsCount());
+        assertEquals(12, januaryWeek.getLinesAdded());
+        assertEquals(3, januaryWeek.getLinesDeleted());
+    }
+
     @Test
     void perExtensionHistoryAccumulatesChurn() {
         FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();

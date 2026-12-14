@@ -5,12 +5,12 @@ everything listed under the most recent date.
 
 ## 2026-12-14
 
-### The Activity tab's "Per File Extension" card shows churn too
+### The Activity tab's "Per File Extension" card shows churn too, per year/month/week
 
 The Activity tab's per-extension chart is now a set of tabs — **Churn**, **Commits**, **Contributors** — instead
-of one chart stacked after another. The Churn tab renders the same diverging bar as the other activity charts
-(green = lines added, red = lines deleted, per year per file extension). It appears only when the git history
-carries line-churn data; histories without it show just the Commits and Contributors tabs.
+of one chart stacked after another, with a **Year / Month / Week** selector above them. The Churn tab renders the
+same diverging bar as the other activity charts (green = lines added, red = lines deleted). It appears only when
+the git history carries line-churn data; histories without it show just the Commits and Contributors tabs.
 
 ### The Analyses sidebar group stays open
 
