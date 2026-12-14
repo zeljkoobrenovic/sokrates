@@ -5,6 +5,12 @@ everything listed under the most recent date.
 
 ## 2026-12-14
 
+### The Activity tab's "Per File Extension" card shows churn too
+
+The Activity tab's per-extension chart now has a third "churn" row (lines added + deleted per year per file
+extension), alongside the existing commits and contributors rows. It appears only when the git history carries
+line-churn data; histories without it keep the two original rows.
+
 ### The Analyses sidebar group stays open
 
 The repository sidebar's Analyses group is no longer collapsed by default. It now stays open like the other

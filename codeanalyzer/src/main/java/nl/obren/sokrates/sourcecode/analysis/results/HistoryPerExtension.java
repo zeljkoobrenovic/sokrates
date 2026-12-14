@@ -8,6 +8,8 @@ public class HistoryPerExtension {
     private String year = "";
     private int commitsCount = 0;
     private Set<String> contributors = new HashSet<>();
+    private int linesAdded = 0;
+    private int linesDeleted = 0;
 
     public HistoryPerExtension() {
     }
@@ -49,5 +51,26 @@ public class HistoryPerExtension {
 
     public void setContributors(Set<String> contributors) {
         this.contributors = contributors;
+    }
+
+    public int getLinesAdded() {
+        return linesAdded;
+    }
+
+    public void setLinesAdded(int linesAdded) {
+        this.linesAdded = linesAdded;
+    }
+
+    public int getLinesDeleted() {
+        return linesDeleted;
+    }
+
+    public void setLinesDeleted(int linesDeleted) {
+        this.linesDeleted = linesDeleted;
+    }
+
+    /** Total lines touched (added + deleted), the churn for this extension and year. */
+    public int getChurn() {
+        return linesAdded + linesDeleted;
     }
 }

@@ -1,5 +1,6 @@
 package nl.obren.sokrates.reports.generators.statichtml;
 
+import nl.obren.sokrates.common.utils.FormattingUtils;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.DataImageUtils;
 import nl.obren.sokrates.sourcecode.analysis.results.HistoryPerExtension;
@@ -49,6 +50,16 @@ public class HistoryPerLanguageGenerator {
         return historyPerLanguageGenerator;
     }
 
+    public static HistoryPerLanguageGenerator getInstanceChurn(List<HistoryPerExtension> history) {
+        return new HistoryPerLanguageGenerator(Mode.CHURN, history);
+    }
+
+    public static HistoryPerLanguageGenerator getInstanceChurn(List<HistoryPerExtension> history, List<String> extensions) {
+        HistoryPerLanguageGenerator historyPerLanguageGenerator = new HistoryPerLanguageGenerator(Mode.CHURN, history);
+        historyPerLanguageGenerator.setExtensions(extensions);
+        return historyPerLanguageGenerator;
+    }
+
     public void addHistoryPerLanguage(RichTextReport report) {
         this.report = report;
         computeMaxAndFirstYear();
@@ -88,11 +99,15 @@ public class HistoryPerLanguageGenerator {
                 HistoryPerExtension existing = mergedHistoryMap.get(key);
                 existing.setCommitsCount(existing.getCommitsCount() + languageHistory.getCommitsCount());
                 existing.getContributors().addAll(languageHistory.getContributors());
+                existing.setLinesAdded(existing.getLinesAdded() + languageHistory.getLinesAdded());
+                existing.setLinesDeleted(existing.getLinesDeleted() + languageHistory.getLinesDeleted());
             } else {
                 HistoryPerExtension newItem = new HistoryPerExtension(languageHistory.getExtension(),
                         languageHistory.getYear(),
                         languageHistory.getCommitsCount());
                 newItem.getContributors().addAll(languageHistory.getContributors());
+                newItem.setLinesAdded(languageHistory.getLinesAdded());
+                newItem.setLinesDeleted(languageHistory.getLinesDeleted());
                 mergedHistoryMap.put(key, newItem);
                 mergedHistory.add(newItem);
             }
@@ -140,7 +155,16 @@ public class HistoryPerLanguageGenerator {
     }
 
     public int getValue(HistoryPerExtension value) {
-        return mode == Mode.COMMITS ? value.getCommitsCount() : value.getContributors().size();
+        switch (mode) {
+            case COMMITS:
+                return value.getCommitsCount();
+            case CONTRIBUTORS:
+                return value.getContributors().size();
+            case CHURN:
+                return value.getChurn();
+            default:
+                return value.getCommitsCount();
+        }
     }
 
     private void addComponentRow(String extension) {
@@ -169,9 +193,9 @@ public class HistoryPerLanguageGenerator {
         if (value != null) {
             int height = 1 + (int) (64.0 * value.intValue() / max);
             report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: bottom");
-            report.addContentInDiv("" + value.intValue(),
+            report.addContentInDiv(formatValue(value.intValue()),
                     "margin: auto; color: grey; font-size: 60%");
-            report.addContentInDivWithTooltip("", "",
+            report.addContentInDivWithTooltip("", cellTitle(name, year, value.intValue()),
                     "margin: auto; width: 32px; " +
                             "background-color: " + getBackgroundColor() + "; " +
                             "opacity: " + (recent ? "1.0" : "0.5") + "; " +
@@ -185,8 +209,39 @@ public class HistoryPerLanguageGenerator {
         }
     }
 
+    // Churn counts can run into the thousands, so they are abbreviated (e.g. 1.2K); the small
+    // commit/contributor counts stay as plain integers, as before.
+    private String formatValue(int value) {
+        return mode == Mode.CHURN ? FormattingUtils.getSmallTextForNumber(value) : "" + value;
+    }
+
+    private String cellTitle(String name, int year, int value) {
+        if (mode == Mode.CHURN) {
+            int added = sumLines(name, year, true);
+            int deleted = sumLines(name, year, false);
+            return name + " " + year + ": +" + added + " / -" + deleted + " lines";
+        }
+        return name + " " + year + ": " + value;
+    }
+
+    private int sumLines(String name, int year, boolean added) {
+        return this.history.stream()
+                .filter(h -> h.getExtension().equalsIgnoreCase(name) && h.getYear().equalsIgnoreCase(year + ""))
+                .mapToInt(h -> added ? h.getLinesAdded() : h.getLinesDeleted())
+                .sum();
+    }
+
     private String getBackgroundColor() {
-        return mode == Mode.COMMITS ? "var(--sk-text, #343434)" : "skyblue";
+        switch (mode) {
+            case COMMITS:
+                return "var(--sk-text, #343434)";
+            case CONTRIBUTORS:
+                return "skyblue";
+            case CHURN:
+                return "purple";
+            default:
+                return "var(--sk-text, #343434)";
+        }
     }
 
     private Integer getCommitsCount(String name, int year) {
@@ -230,5 +285,5 @@ public class HistoryPerLanguageGenerator {
         return extension.toLowerCase();
     }
 
-    public enum Mode {COMMITS, CONTRIBUTORS}
+    public enum Mode {COMMITS, CONTRIBUTORS, CHURN}
 }

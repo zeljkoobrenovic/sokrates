@@ -39,6 +39,8 @@ public class GitHistoryUtil {
         CommitInfo commitInfo = new CommitInfo(fileUpdate.getCommitId(), fileUpdate.getDate());
         String authorEmail = fileUpdate.getAuthorEmail();
         commitInfo.setEmail(authorEmail);
+        commitInfo.setLinesAdded(fileUpdate.getLinesAdded());
+        commitInfo.setLinesDeleted(fileUpdate.getLinesDeleted());
         fileInfo.getCommits().add(commitInfo);
 
         fileInfo.addDateIfAbsent(fileUpdate.getDate());

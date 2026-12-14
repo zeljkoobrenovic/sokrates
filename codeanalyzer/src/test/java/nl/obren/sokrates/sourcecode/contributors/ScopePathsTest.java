@@ -47,6 +47,33 @@ class ScopePathsTest {
     }
 
     @Test
+    void perExtensionHistoryAccumulatesChurn() {
+        FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
+        FileModificationHistory java = new FileModificationHistory("src/App.java");
+        CommitInfo commit1 = new CommitInfo("c1", "2026-01-10");
+        commit1.setEmail("a@x");
+        commit1.setLinesAdded(10);
+        commit1.setLinesDeleted(2);
+        CommitInfo commit2 = new CommitInfo("c2", "2026-02-10");
+        commit2.setEmail("b@x");
+        commit2.setLinesAdded(30);
+        commit2.setLinesDeleted(5);
+        java.setCommits(Arrays.asList(commit1, commit2));
+        results.setHistory(Collections.singletonList(java));
+
+        List<HistoryPerExtension> history = results.getHistoryPerExtensionPerYear();
+
+        assertEquals(1, history.size());
+        HistoryPerExtension javaHistory = history.get(0);
+        assertEquals("java", javaHistory.getExtension());
+        assertEquals("2026", javaHistory.getYear());
+        assertEquals(2, javaHistory.getCommitsCount());
+        assertEquals(40, javaHistory.getLinesAdded());
+        assertEquals(7, javaHistory.getLinesDeleted());
+        assertEquals(47, javaHistory.getChurn());
+    }
+
+    @Test
     void perExtensionHistoryCanBeLimitedToTheFilesOfAScope() {
         FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
         results.setHistory(Arrays.asList(

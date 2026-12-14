@@ -8,6 +8,10 @@ public class CommitInfo {
     private String id = "";
     private String date = "";
     private String email = "";
+    // Lines added/deleted by this commit for this file (from the optional churn columns of
+    // git-history.txt). 0 for histories without churn data.
+    private int linesAdded = 0;
+    private int linesDeleted = 0;
 
     public CommitInfo() {
     }
@@ -39,5 +43,21 @@ public class CommitInfo {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public int getLinesAdded() {
+        return linesAdded;
+    }
+
+    public void setLinesAdded(int linesAdded) {
+        this.linesAdded = linesAdded;
+    }
+
+    public int getLinesDeleted() {
+        return linesDeleted;
+    }
+
+    public void setLinesDeleted(int linesDeleted) {
+        this.linesDeleted = linesDeleted;
     }
 }

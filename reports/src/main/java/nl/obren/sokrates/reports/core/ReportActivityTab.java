@@ -135,7 +135,7 @@ class ReportActivityTab {
             return;
         }
         String which = "All".equals(scopeLabel) ? "all files in the history" : HtmlEscapeUtils.escape(scopeLabel.toLowerCase()) + " files";
-        indexReport.startSection("Per File Extension", "Commits and contributors per year for each file extension, " + which + ".");
+        indexReport.startSection("Per File Extension", "Commits, contributors and churn per year for each file extension, " + which + ".");
 
         indexReport.startTable();
         indexReport.startTableRow();
@@ -156,6 +156,22 @@ class ReportActivityTab {
         HistoryPerLanguageGenerator.getInstanceContributors(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
         indexReport.endTableCell();
         indexReport.endTableRow();
+
+        // The churn row only when the history carried line-churn data; older exports have none and
+        // would render an all-zero row.
+        if (historyPerExtensionPerYear.stream().anyMatch(h -> h.getChurn() > 0)) {
+            indexReport.startTableRow();
+            indexReport.addTableCell("&nbsp;", "border: none");
+            indexReport.addTableCell("&nbsp;", "border: none");
+            indexReport.endTableRow();
+
+            indexReport.startTableRow();
+            indexReport.addTableCell(ReportFileExporter.getIconSvg("lines_churn") + "<div style='font-size: 80%'>churn</div>", "border: none; text-align: center");
+            indexReport.startTableCell("border: none");
+            HistoryPerLanguageGenerator.getInstanceChurn(historyPerExtensionPerYear, extensions).addHistoryPerLanguage(indexReport);
+            indexReport.endTableCell();
+            indexReport.endTableRow();
+        }
         indexReport.endTable();
         indexReport.endSection();
     }

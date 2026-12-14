@@ -318,6 +318,8 @@ public class FilesHistoryAnalysisResults {
 
                 map.get(key).setCommitsCount(commitsPerExtensionAndYear.get(key).size());
                 map.get(key).getContributors().addAll(contributorsPerExtensionAndYear.get(key));
+                map.get(key).setLinesAdded(map.get(key).getLinesAdded() + commit.getLinesAdded());
+                map.get(key).setLinesDeleted(map.get(key).getLinesDeleted() + commit.getLinesDeleted());
             });
         });
 
