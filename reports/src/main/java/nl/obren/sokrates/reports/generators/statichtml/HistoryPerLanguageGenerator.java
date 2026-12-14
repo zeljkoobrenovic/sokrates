@@ -232,8 +232,11 @@ public class HistoryPerLanguageGenerator {
     // single-side value) so equal magnitudes draw equal lengths.
     private static final String CHURN_ADDED_COLOR = "#2e7d32";
     private static final String CHURN_DELETED_COLOR = "#c62828";
-    private static final int CHURN_HALF_HEIGHT = 32;
-    private static final int CHURN_LABEL_HEIGHT = 12;
+    // Kept small: the per-extension chart has many rows, so a tall fixed cell (a full bar height on
+    // each side of the centred baseline) would leave large empty gaps between rows. 20px per side plus
+    // a compact label keeps the diverging bars readable without bloating the table.
+    private static final int CHURN_HALF_HEIGHT = 20;
+    private static final int CHURN_LABEL_HEIGHT = 10;
 
     private void addChurnCell(String name, int year) {
         if (getCommitsCount(name, year) == null) {
