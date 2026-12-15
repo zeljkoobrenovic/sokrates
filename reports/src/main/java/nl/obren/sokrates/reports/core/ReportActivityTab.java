@@ -140,6 +140,7 @@ class ReportActivityTab {
         if (data.isEmpty()) {
             return;
         }
+        indexReport.addLineBreak();
         indexReport.startCollapsibleSection("Per Language", "Commits, contributors and churn per file extension.");
         addPerExtensionMetricTabs(indexReport, scopeLabel, data, extensions, granularity);
         indexReport.endCollapsibleSection();
