@@ -1,0 +1,24 @@
+CHANGELOG.md
+  h_f6c4aeafc1bdc6 10-12
+CLAUDE.md
+  h_f6c4aeafc1bdc6 228
+codeanalyzer/src/main/java/nl/obren/sokrates/sourcecode/analysis/results/FilesHistoryAnalysisResults.java
+  h_f6c4aeafc1bdc6 307-311
+codeanalyzer/src/test/java/nl/obren/sokrates/sourcecode/contributors/ScopePathsTest.java
+  h_f6c4aeafc1bdc6 84-102
+reports/src/main/java/nl/obren/sokrates/reports/core/ReportActivityTab.java
+  h_f6c4aeafc1bdc6 31-33,63-66,70-71,80-81,93-95,98,104,110,116,134-140,143-146,148-160
+reports/src/main/java/nl/obren/sokrates/reports/generators/statichtml/HistoryPerLanguageGenerator.java
+  h_f6c4aeafc1bdc6 160-161,173-174,399
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c7c86f53b1015fe9018548248fb9ec66c326d93",
+  "prompts": {},
+  "humans": {
+    "h_f6c4aeafc1bdc6": {
+      "author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
