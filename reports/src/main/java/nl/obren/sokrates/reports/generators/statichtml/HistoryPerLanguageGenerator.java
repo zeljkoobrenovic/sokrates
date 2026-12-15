@@ -157,6 +157,8 @@ public class HistoryPerLanguageGenerator {
                 return DateUtils.getMonth(analysisDate);
             case WEEK:
                 return DateUtils.getWeekMonday(analysisDate);
+            case DAY:
+                return analysisDate;
             default:
                 return DateUtils.getYear(analysisDate);
         }
@@ -168,6 +170,8 @@ public class HistoryPerLanguageGenerator {
                 return shiftDate(slot, "yyyy-MM", Calendar.MONTH, -1);
             case WEEK:
                 return shiftDate(slot, "yyyy-MM-dd", Calendar.DATE, -7);
+            case DAY:
+                return shiftDate(slot, "yyyy-MM-dd", Calendar.DATE, -1);
             default:
                 try {
                     return String.valueOf(Integer.parseInt(slot) - 1);
@@ -392,5 +396,5 @@ public class HistoryPerLanguageGenerator {
 
     public enum Mode {COMMITS, CONTRIBUTORS, CHURN}
 
-    public enum Granularity {YEAR, MONTH, WEEK}
+    public enum Granularity {YEAR, MONTH, WEEK, DAY}
 }

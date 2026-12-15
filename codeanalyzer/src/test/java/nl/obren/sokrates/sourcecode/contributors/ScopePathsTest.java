@@ -82,6 +82,25 @@ class ScopePathsTest {
     }
 
     @Test
+    void perExtensionHistoryGroupsPerDay() {
+        FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
+        FileModificationHistory java = new FileModificationHistory("src/App.java");
+        java.setCommits(Arrays.asList(
+                commit("c1", "2026-01-12", "a@x", 5, 1),
+                commit("c2", "2026-01-12", "b@x", 7, 2),
+                commit("c3", "2026-01-13", "a@x", 3, 0)));
+        results.setHistory(Collections.singletonList(java));
+
+        List<HistoryPerExtension> perDay = results.getHistoryPerExtensionPerDay(path -> true);
+
+        assertEquals(2, perDay.size(), "two distinct days");
+        HistoryPerExtension firstDay = perDay.stream().filter(h -> h.getYear().equals("2026-01-12")).findFirst().get();
+        assertEquals(2, firstDay.getCommitsCount());
+        assertEquals(12, firstDay.getLinesAdded());
+        assertEquals(3, firstDay.getLinesDeleted());
+    }
+
+    @Test
     void perExtensionHistoryAccumulatesChurn() {
         FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
         FileModificationHistory java = new FileModificationHistory("src/App.java");

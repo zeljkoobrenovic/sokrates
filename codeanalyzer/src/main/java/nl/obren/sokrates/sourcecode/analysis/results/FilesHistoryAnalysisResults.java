@@ -304,6 +304,11 @@ public class FilesHistoryAnalysisResults {
         return getHistoryPerExtensionPerTimeSlot(lowercasePathFilter, DateUtils::getWeekMonday);
     }
 
+    /** As {@link #getHistoryPerExtensionPerYear}, but per day ("yyyy-MM-dd"). */
+    public List<HistoryPerExtension> getHistoryPerExtensionPerDay(java.util.function.Predicate<String> lowercasePathFilter) {
+        return getHistoryPerExtensionPerTimeSlot(lowercasePathFilter, date -> date.length() >= 10 ? date.substring(0, 10) : "");
+    }
+
     private List<HistoryPerExtension> getHistoryPerExtensionPerTimeSlot(java.util.function.Predicate<String> lowercasePathFilter,
                                                                         java.util.function.Function<String, String> slotOf) {
         Map<String, HistoryPerExtension> map = new HashMap<>();

@@ -7,8 +7,9 @@ everything listed under the most recent date.
 
 ### The Activity tab's "Per File Extension" card shows churn too, per year/month/week
 
-The Activity tab's per-extension chart is now a set of tabs — **Churn**, **Commits**, **Contributors** — instead
-of one chart stacked after another, with a **Year / Month / Week** selector above them. The Churn tab renders the
+The Activity tab's per-extension chart now lives inside each time section — a collapsed **Per Language**
+sub-section under **Per Year**, **Per Month**, **Per Week** and **Per Day**, showing the file extensions at that
+section's resolution. Each carries the **Churn**, **Commits**, **Contributors** tabs. The Churn tab renders the
 same diverging bar as the other activity charts (green = lines added, red = lines deleted). It appears only when
 the git history carries line-churn data; histories without it show just the Commits and Contributors tabs.
 

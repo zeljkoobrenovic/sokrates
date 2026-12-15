@@ -3,7 +3,6 @@ package nl.obren.sokrates.reports.core;
 import nl.obren.sokrates.reports.generators.statichtml.CommitsReportGenerator;
 import nl.obren.sokrates.reports.generators.statichtml.ContributorsReportUtils;
 import nl.obren.sokrates.reports.generators.statichtml.HistoryPerLanguageGenerator;
-import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import nl.obren.sokrates.sourcecode.analysis.results.CodeAnalysisResults;
 import nl.obren.sokrates.sourcecode.analysis.results.ContributorsAnalysisResults;
 import nl.obren.sokrates.sourcecode.analysis.results.HistoryPerExtension;
@@ -29,9 +28,9 @@ class ReportActivityTab {
 
     /**
      * The index's Activity tab: one scope bar on top (Main, Test, …, Unscoped, All) switching the
-     * sections of that scope — Per Year (window totals and yearly bars) and Per Month as open section
-     * cards, Per Week and Per Day collapsed, and Per File Extension (the history of the scope's files,
-     * matched with the same ScopePaths as the time charts).
+     * sections of that scope — Per Year (window totals and yearly bars) as an open section card, Per
+     * Month / Per Week / Per Day collapsed, each carrying a collapsed "Per Language" sub-section that
+     * charts the scope's files per extension at the same resolution as its section.
      */
     static void addActivityTab(RichTextReport indexReport, CodeAnalysisResults analysisResults) {
         ContributorsAnalysisResults contributorsAnalysisResults = analysisResults.getContributorsAnalysisResults();
@@ -61,16 +60,15 @@ class ReportActivityTab {
                     ContributorsReportUtils.ActivitySummary summary = ContributorsReportUtils.buildActivitySummary(contributorsAnalysisResults, scope,
                             ContributorsReportUtils.ACTIVITY_WINDOW_DAYS, ContributorsReportUtils.ACTIVITY_WINDOW_DAYS.length);
                     scopePanels.put(label, () -> {
+                        Set<String> scopePaths = pathsByScope != null ? pathsByScope.get(scope) : null;
+                        java.util.function.Predicate<String> pathFilter = GitContributorsUtil.UNSCOPED.equals(scope)
+                                ? path -> !allScopePaths.contains(path)
+                                : scopePaths != null ? scopePaths::contains : path -> false;
                         addTimeSections(indexReport, contributorsAnalysisResults, perYear, summary, fade,
                                 contributorsAnalysisResults.getContributorsPerMonthByScope().getOrDefault(scope, new java.util.ArrayList<>()),
                                 contributorsAnalysisResults.getContributorsPerWeekByScope().getOrDefault(scope, new java.util.ArrayList<>()),
-                                contributorsAnalysisResults.getContributorsPerDayByScope().getOrDefault(scope, new java.util.ArrayList<>()));
-                        Set<String> scopePaths = pathsByScope != null ? pathsByScope.get(scope) : null;
-                        if (GitContributorsUtil.UNSCOPED.equals(scope)) {
-                            addPerFileExtensionSection(indexReport, analysisResults, label, path -> !allScopePaths.contains(path), null);
-                        } else if (scopePaths != null) {
-                            addPerFileExtensionSection(indexReport, analysisResults, label, scopePaths::contains, scopeExtensions(analysisResults, scope));
-                        }
+                                contributorsAnalysisResults.getContributorsPerDayByScope().getOrDefault(scope, new java.util.ArrayList<>()),
+                                analysisResults, label, pathFilter, scopeExtensions(analysisResults, scope));
                     });
                 }
             });
@@ -79,8 +77,8 @@ class ReportActivityTab {
             scopePanels.put("All", () -> {
                 addTimeSections(indexReport, contributorsAnalysisResults, contributorsAnalysisResults.getContributorsPerYear(),
                         allSummary, fade, contributorsAnalysisResults.getContributorsPerMonth(), contributorsAnalysisResults.getContributorsPerWeek(),
-                        contributorsAnalysisResults.getContributorsPerDay());
-                addPerFileExtensionSection(indexReport, analysisResults, "All", path -> true, null);
+                        contributorsAnalysisResults.getContributorsPerDay(),
+                        analysisResults, "All", path -> true, null);
             });
             ContributorsReportUtils.addScopeToggle(indexReport, "overview_activity_scope", scopePanels);
         } else {
@@ -92,24 +90,30 @@ class ReportActivityTab {
     private static void addTimeSections(RichTextReport indexReport, ContributorsAnalysisResults analysis,
                                         List<ContributionTimeSlot> perYear, ContributorsReportUtils.ActivitySummary summary, boolean fade,
                                         List<ContributionTimeSlot> perMonth, List<ContributionTimeSlot> perWeek,
-                                        List<ContributionTimeSlot> perDay) {
+                                        List<ContributionTimeSlot> perDay,
+                                        CodeAnalysisResults analysisResults, String scopeLabel,
+                                        java.util.function.Predicate<String> lowercasePathFilter, List<String> extensions) {
         indexReport.startSection("Per Year", "Totals for the past 30 days, 90 days, 6 months, year and all time, and the activity per year.");
         ContributorsReportUtils.addContributorsPerTimeSlot(indexReport, perYear, 20, true, true, 8, fade, summary);
+        addPerLanguageCollapsible(indexReport, analysisResults, scopeLabel, lowercasePathFilter, extensions, HistoryPerLanguageGenerator.Granularity.YEAR);
         indexReport.endSection();
 
         if (!isEmpty(perMonth)) {
             indexReport.startCollapsibleSection("Per Month", "Activity per month, past " + (CommitsReportGenerator.PAST_MONTHS / 12) + " years.");
             CommitsReportGenerator.addPerMonthDiagram(indexReport, analysis, perMonth);
+            addPerLanguageCollapsible(indexReport, analysisResults, scopeLabel, lowercasePathFilter, extensions, HistoryPerLanguageGenerator.Granularity.MONTH);
             indexReport.endCollapsibleSection();
         }
         if (!isEmpty(perWeek)) {
             indexReport.startCollapsibleSection("Per Week", "Activity per week, past " + (CommitsReportGenerator.PAST_WEEKS / 52) + " years.");
             CommitsReportGenerator.addPerWeekDiagram(indexReport, analysis, perWeek);
+            addPerLanguageCollapsible(indexReport, analysisResults, scopeLabel, lowercasePathFilter, extensions, HistoryPerLanguageGenerator.Granularity.WEEK);
             indexReport.endCollapsibleSection();
         }
         if (!isEmpty(perDay)) {
             indexReport.startCollapsibleSection("Per Day", "Activity per day, past year.");
             CommitsReportGenerator.addPerDayDiagram(indexReport, analysis, perDay);
+            addPerLanguageCollapsible(indexReport, analysisResults, scopeLabel, lowercasePathFilter, extensions, HistoryPerLanguageGenerator.Granularity.DAY);
             indexReport.endCollapsibleSection();
         }
     }
@@ -127,30 +131,33 @@ class ReportActivityTab {
         }
     }
 
-    // Commits, contributors and churn per file extension, over the history of the scope's files, with
-    // a Year/Month/Week granularity selector and, inside each, metric tabs (Churn, Commits, Contributors).
-    private static void addPerFileExtensionSection(RichTextReport indexReport, CodeAnalysisResults analysisResults, String scopeLabel,
-                                                   java.util.function.Predicate<String> lowercasePathFilter, List<String> extensions) {
-        List<HistoryPerExtension> perYear = analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerYear(lowercasePathFilter);
-        if (perYear.isEmpty()) {
+    // The per-language (per-extension) charts inside one time section, at that section's resolution,
+    // collapsed by default. Skipped when the history has no files for the scope.
+    private static void addPerLanguageCollapsible(RichTextReport indexReport, CodeAnalysisResults analysisResults, String scopeLabel,
+                                                  java.util.function.Predicate<String> lowercasePathFilter, List<String> extensions,
+                                                  HistoryPerLanguageGenerator.Granularity granularity) {
+        List<HistoryPerExtension> data = historyPerExtension(analysisResults, lowercasePathFilter, granularity);
+        if (data.isEmpty()) {
             return;
         }
-        String which = "All".equals(scopeLabel) ? "all files in the history" : HtmlEscapeUtils.escape(scopeLabel.toLowerCase()) + " files";
-        indexReport.startSection("Per File Extension", "Commits, contributors and churn per file extension, " + which + ".");
+        indexReport.startCollapsibleSection("Per Language", "Commits, contributors and churn per file extension.");
+        addPerExtensionMetricTabs(indexReport, scopeLabel, data, extensions, granularity);
+        indexReport.endCollapsibleSection();
+    }
 
-        java.util.LinkedHashMap<String, Runnable> granularityPanels = new java.util.LinkedHashMap<>();
-        granularityPanels.put("Year", () -> addPerExtensionMetricTabs(indexReport, scopeLabel, perYear, extensions,
-                HistoryPerLanguageGenerator.Granularity.YEAR));
-        granularityPanels.put("Month", () -> addPerExtensionMetricTabs(indexReport, scopeLabel,
-                analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerMonth(lowercasePathFilter), extensions,
-                HistoryPerLanguageGenerator.Granularity.MONTH));
-        granularityPanels.put("Week", () -> addPerExtensionMetricTabs(indexReport, scopeLabel,
-                analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerWeek(lowercasePathFilter), extensions,
-                HistoryPerLanguageGenerator.Granularity.WEEK));
-
-        ContributorsReportUtils.addScopeToggle(indexReport, "per_extension_granularity_" + scopeLabel, granularityPanels);
-
-        indexReport.endSection();
+    private static List<HistoryPerExtension> historyPerExtension(CodeAnalysisResults analysisResults,
+                                                                 java.util.function.Predicate<String> lowercasePathFilter,
+                                                                 HistoryPerLanguageGenerator.Granularity granularity) {
+        switch (granularity) {
+            case MONTH:
+                return analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerMonth(lowercasePathFilter);
+            case WEEK:
+                return analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerWeek(lowercasePathFilter);
+            case DAY:
+                return analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerDay(lowercasePathFilter);
+            default:
+                return analysisResults.getFilesHistoryAnalysisResults().getHistoryPerExtensionPerYear(lowercasePathFilter);
+        }
     }
 
     // The metric tabs (Churn, Commits, Contributors) shown inside one granularity panel of the
