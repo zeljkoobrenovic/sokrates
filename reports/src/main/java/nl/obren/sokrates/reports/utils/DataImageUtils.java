@@ -23,6 +23,7 @@ public class DataImageUtils {
         map.put("c", "C.png");
         map.put("h", "C.png");
         map.put("js", "JavaScript.png");
+        map.put("mjs", "JavaScript.png");
         map.put("cjs", "commonjs.png");
         map.put("py", "Python.png");
         map.put("py3", "Python.png");
@@ -136,6 +137,7 @@ public class DataImageUtils {
         map.put("xib", "xcode.png");
         map.put("jinja", "jinja.png");
         map.put("jsonnet", "jsonnet.png");
+        map.put("jsonc", "jsonc.png");
         map.put("json5", "json5.png");
         map.put("applescript", "applescript.png");
         map.put("erl", "erlang.png");
