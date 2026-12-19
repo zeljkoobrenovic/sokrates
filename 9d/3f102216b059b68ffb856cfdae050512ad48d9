@@ -1,0 +1,14 @@
+reports/src/main/java/nl/obren/sokrates/reports/utils/DataImageUtils.java
+  h_f6c4aeafc1bdc6 26,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9d3f102216b059b68ffb856cfdae050512ad48d9",
+  "prompts": {},
+  "humans": {
+    "h_f6c4aeafc1bdc6": {
+      "author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
