@@ -3,6 +3,7 @@ package nl.obren.sokrates.reports.generators.statichtml;
 import nl.obren.sokrates.common.utils.FormattingUtils;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.DataImageUtils;
+import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import nl.obren.sokrates.sourcecode.analysis.results.HistoryPerExtension;
 import nl.obren.sokrates.sourcecode.filehistory.DateUtils;
 import nl.obren.sokrates.sourcecode.landscape.MergeExtension;
@@ -287,7 +288,7 @@ public class HistoryPerLanguageGenerator {
             report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: bottom");
             report.addContentInDiv("" + value.intValue(),
                     "margin: auto; color: grey; font-size: 60%");
-            report.addContentInDivWithTooltip("", name + " " + slot + ": " + value.intValue(),
+            report.addContentInDivWithTooltip("", HtmlEscapeUtils.escape(name) + " " + slot + ": " + value.intValue(),
                     "margin: auto; width: 32px; " +
                             "background-color: " + getBackgroundColor() + "; " +
                             "opacity: " + (recent ? "1.0" : "0.5") + "; " +
@@ -326,7 +327,7 @@ public class HistoryPerLanguageGenerator {
         int deleted = sumLines(name, slot, false);
         int heightAdded = added > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * added / (double) max) : 0;
         int heightDeleted = deleted > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * deleted / (double) max) : 0;
-        String title = name + " " + slot + ": +" + added + " / -" + deleted + " lines";
+        String title = HtmlEscapeUtils.escape(name) + " " + slot + ": +" + added + " / -" + deleted + " lines";
         String addedLabel = added > 0 ? "+" + FormattingUtils.getSmallTextForNumber(added) : "&nbsp;";
         String deletedLabel = deleted > 0 ? "-" + FormattingUtils.getSmallTextForNumber(deleted) : "&nbsp;";
         String opacity = recent ? "1.0" : "0.5";
