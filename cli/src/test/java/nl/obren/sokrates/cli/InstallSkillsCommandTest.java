@@ -113,6 +113,10 @@ class InstallSkillsCommandTest {
     @Test
     void missingSkillsHintNamesTheAgentFolder() {
         assertNull(SkillsInstaller.missingSkillsHint("unknown-agent"));
+        assertEquals(SkillsInstaller.skillsFolderOf("codex"), SkillsInstaller.skillsFolderOf("opencode"));
+        boolean openCodeHasSkills = new File(SkillsInstaller.skillsFolderOf("opencode"), SkillsInstaller.ENTRY_SKILL).exists()
+                || new File(SkillsInstaller.skillsFolderOf("claude"), SkillsInstaller.ENTRY_SKILL).exists();
+        assertEquals(openCodeHasSkills, SkillsInstaller.missingSkillsHint("opencode") == null, "OpenCode reads both skills folders");
         String hint = SkillsInstaller.missingSkillsHint("claude");
         File entry = new File(SkillsInstaller.skillsFolderOf("claude"), SkillsInstaller.ENTRY_SKILL);
         assertEquals(entry.exists(), hint == null, "a hint exactly when the entry skill is not installed for the agent");

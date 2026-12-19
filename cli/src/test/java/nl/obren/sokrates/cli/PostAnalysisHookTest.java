@@ -28,6 +28,8 @@ class PostAnalysisHookTest {
         assertTrue(PostAnalysisHook.DEFAULT_PROMPT.startsWith("Use the sokrates skill: run a basic scan"), "the default asks the entry skill for a basic scan, not a full one");
         assertEquals("codex exec --full-auto \"run a tech stack scan\"", PostAnalysisHook.aiPresetCommand("Codex", "run a tech stack scan"));
         assertEquals("gemini -p \"say \\\"hi\\\"\" --yolo", PostAnalysisHook.aiPresetCommand("gemini", "say \"hi\""));
+        assertEquals("opencode run --standalone --auto \"say \\\"hi\\\"\"", PostAnalysisHook.aiPresetCommand("OpenCode", "say \"hi\""));
+        assertTrue(PostAnalysisHook.AGENTS.stream().allMatch(agent -> PostAnalysisHook.aiPresetCommand(agent, null) != null), "every listed agent has a preset");
         assertNull(PostAnalysisHook.aiPresetCommand("copilot", "x"));
     }
 

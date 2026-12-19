@@ -3,6 +3,17 @@
 User-visible behaviour changes, newest first. `:latest` of the Docker image and the `master` branch carry
 everything listed under the most recent date.
 
+## 2026-12-19
+
+### `-ai opencode`
+
+`-ai` accepts `opencode` next to `claude`, `codex` and `gemini`, on every command that has the option. It runs
+`opencode run --standalone --auto "<-aiPrompt>"` with the model configured in OpenCode: `--auto` approves the
+permissions you have not explicitly denied, `--standalone` gives the run its own server, so the agent's shell sees
+the `SOKRATES_*` variables. The preset needs an OpenCode version with both flags (checked with 2.5.1); for another
+version or a specific model use `-postAnalysis`. OpenCode finds the skills `installSkills` installs. The other
+presets are unchanged.
+
 ## 2026-12-14
 
 ### The Activity tab's "Per File Extension" card shows churn too, per year/month/week
