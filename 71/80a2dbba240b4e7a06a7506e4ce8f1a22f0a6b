@@ -1,0 +1,36 @@
+cli/src/main/java/nl/obren/sokrates/cli/PostAnalysisHook.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 17,29,43-46
+README.md
+  s_33b0ba86f23ef0::t_8d1fec736fea57 117,128,179
+cli/src/main/java/nl/obren/sokrates/cli/Commands.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 34,207,225
+cli/src/test/java/nl/obren/sokrates/cli/InstallSkillsCommandTest.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 116-119
+cli/src/test/java/nl/obren/sokrates/cli/PostAnalysisHookTest.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 31-32
+cli/src/main/java/nl/obren/sokrates/cli/SkillsCommands.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 50
+cli/src/main/java/nl/obren/sokrates/cli/skills/SkillsInstaller.java
+  s_33b0ba86f23ef0::t_8d1fec736fea57 20,38,56,69-70
+  s_33b0ba86f23ef0::t_091698927b4e8f 71-72
+CLAUDE.md
+  s_33b0ba86f23ef0::t_8d1fec736fea57 50
+CHANGELOG.md
+  s_33b0ba86f23ef0::t_8d1fec736fea57 6-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7180a2dbba240b4e7a06a7506e4ce8f1a22f0a6b",
+  "prompts": {},
+  "sessions": {
+    "s_33b0ba86f23ef0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b13d3bbf-5b30-459c-8772-f65a9c5a0c50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
