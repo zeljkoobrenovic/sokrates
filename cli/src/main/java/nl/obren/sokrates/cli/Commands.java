@@ -31,7 +31,7 @@ public class Commands {
     public static final String UPDATE_CONFIG_DESCRIPTION = "Updates an analysis configuration file and completes missing fields";
 
     public static final String INSTALL_SKILLS = "installSkills";
-    public static final String INSTALL_SKILLS_DESCRIPTION = "Installs the sokrates-skills (the AI agent skills that configure Sokrates, scan an analysis and act on it; https://github.com/zeljkoobrenovic/sokrates-skills) for the agent CLIs: clones or updates the skills repository into a cache folder and links every skill into ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex, Gemini CLI, Cursor, Copilot, ...), or into the folders given with -target, or with -project into the current project's .claude/skills and .agents/skills. Re-run to update. -ai claude|codex|gemini works best with these installed.";
+    public static final String INSTALL_SKILLS_DESCRIPTION = "Installs the sokrates-skills (the AI agent skills that configure Sokrates, scan an analysis and act on it; https://github.com/zeljkoobrenovic/sokrates-skills) for the agent CLIs: clones or updates the skills repository into a cache folder and links every skill into ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex, Gemini CLI, OpenCode, Cursor, Copilot, ...), or into the folders given with -target, or with -project into the current project's .claude/skills and .agents/skills. Re-run to update. -ai claude|codex|gemini|opencode works best with these installed.";
     public static final String ARG_SOURCE = "source";
     public static final String ARG_REF = "ref";
     public static final String ARG_TARGET = "target";
@@ -204,7 +204,7 @@ public class Commands {
     private Option excludeRepoNamePattern = new Option(ARG_EXCLUDE_REPO_NAME_PATTERN, true, "[OPTIONAL] skips repositories whose name (or owner/name) matches this regex entirely, case-insensitive; repeatable");
     private Option maxRepos = new Option(ARG_MAX_REPOS, true, "[OPTIONAL] keeps at most N repositories per organization, the most recently pushed ones");
     private Option postAnalysis = new Option(ARG_POST_ANALYSIS, true, "[OPTIONAL] a shell command to run in the analyzed source tree right after the analysis (for a cloned repository: while the clone still exists), e.g. an AI coding agent in headless mode running the sokrates-skills; whatever it writes under _sokrates/ is kept with the analysis. Environment: SOKRATES_REPO_URL, SOKRATES_REPO_NAME, SOKRATES_SRC_ROOT, SOKRATES_ANALYSIS_FOLDER, SOKRATES_REPORTS_FOLDER, SOKRATES_OUTPUT_FOLDER. A failing command is logged, the analysis is kept.");
-    private Option ai = new Option(ARG_AI, true, "[OPTIONAL] a preset for -postAnalysis: claude, codex or gemini — that agent's headless command running -aiPrompt (the agent CLI and the sokrates-skills must be installed; an explicit -postAnalysis wins)");
+    private Option ai = new Option(ARG_AI, true, "[OPTIONAL] a preset for -postAnalysis: claude, codex, gemini or opencode — that agent's headless command running -aiPrompt (the agent CLI and the sokrates-skills must be installed; an explicit -postAnalysis wins)");
     private Option aiPrompt = new Option(ARG_AI_PROMPT, true, "[OPTIONAL] the prompt the -ai preset gives the agent (default: \"" + PostAnalysisHook.DEFAULT_PROMPT + "\")");
     private Option aiMaxRepos = new Option(ARG_AI_MAX_REPOS, true, "[OPTIONAL] runs the post-analysis command for at most N repositories per run (the rest are analyzed without it; default: no limit)");
     private Option aiForce = new Option(ARG_AI_FORCE, false, "[OPTIONAL] runs the post-analysis command even when the repository's head commit and the command are unchanged since its last successful run (recorded in _sokrates/post-analysis.json), which is otherwise skipped");
@@ -222,7 +222,7 @@ public class Commands {
         excludeRepoNamePattern.setArgName("regex");
         maxRepos.setArgName("count");
         postAnalysis.setArgName("command");
-        ai.setArgName("claude|codex|gemini");
+        ai.setArgName("claude|codex|gemini|opencode");
         aiPrompt.setArgName("text");
         aiMaxRepos.setArgName("count");
     }

@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Installs the sokrates-skills (the AI agent skills that configure Sokrates, scan a finished analysis and act on
- * it) into the skills folders of the agent CLIs, so that {@code -ai claude|codex|gemini} finds them without a
+ * it) into the skills folders of the agent CLIs, so that {@code -ai claude|codex|gemini|opencode} finds them without a
  * second repository to clone by hand. The skills repository is cloned (JGit, no git binary) into a cache folder
  * and updated on every run; each skill folder — a folder holding a {@code SKILL.md} under {@code skills/},
  * one or two levels deep — is symlinked into every target (a link follows later updates of the cache), or
@@ -35,7 +35,7 @@ public class SkillsInstaller {
         return new File(new File(FileUtils.getUserDirectory(), ".sokrates"), "skills/sokrates-skills");
     }
 
-    /** Claude Code reads ~/.claude/skills; Codex, Gemini CLI, Cursor, Copilot and others read ~/.agents/skills. */
+    /** Claude Code reads ~/.claude/skills; Codex, Gemini CLI, Cursor, Copilot and others read ~/.agents/skills; OpenCode reads both. */
     public static List<File> defaultTargets() {
         File home = FileUtils.getUserDirectory();
         return Arrays.asList(new File(home, ".claude/skills"), new File(home, ".agents/skills"));
@@ -53,6 +53,7 @@ public class SkillsInstaller {
                 return new File(FileUtils.getUserDirectory(), ".claude/skills");
             case "codex":
             case "gemini":
+            case "opencode":
                 return new File(FileUtils.getUserDirectory(), ".agents/skills");
             default:
                 return null;
@@ -63,6 +64,10 @@ public class SkillsInstaller {
     public static String missingSkillsHint(String agent) {
         File folder = skillsFolderOf(agent);
         if (folder == null || new File(folder, ENTRY_SKILL).exists()) {
+            return null;
+        }
+        // OpenCode also reads Claude Code's skills folder.
+        if ("opencode".equalsIgnoreCase(agent.trim()) && new File(skillsFolderOf("claude"), ENTRY_SKILL).exists()) {
             return null;
         }
         return "The sokrates skills are not installed for " + agent + " (" + new File(folder, ENTRY_SKILL).getPath()

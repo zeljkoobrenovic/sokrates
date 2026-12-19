@@ -14,7 +14,7 @@ import java.util.Map;
  * its own analysis — for a cloned repository while the clone still exists, so an AI coding agent
  * (or any script) can read the source and the fresh {@code _sokrates/} analysis and write its
  * results next to them; whatever lands under {@code _sokrates/} is kept with the analysis. Agent
- * agnostic: Sokrates only runs a command line. {@code -ai claude|codex|gemini} expands to that
+ * agnostic: Sokrates only runs a command line. {@code -ai claude|codex|gemini|opencode} expands to that
  * agent's headless invocation of {@code -aiPrompt} (default: a basic scan through the sokrates-skills entry skill, validated and rendered — {@link #DEFAULT_PROMPT}; the sokrates-skills
  * full scan), and an explicit {@code -postAnalysis} always wins.
  * <p>
@@ -26,7 +26,7 @@ import java.util.Map;
  */
 public class PostAnalysisHook {
     public static final String DEFAULT_PROMPT = "Use the sokrates skill: run a basic scan of this repository with the full-scan skill, validate and render the findings, and do not change any source file.";
-    public static final List<String> AGENTS = List.of("claude", "codex", "gemini");
+    public static final List<String> AGENTS = List.of("claude", "codex", "gemini", "opencode");
 
     private static final Log LOG = LogFactory.getLog(PostAnalysisHook.class);
 
@@ -40,6 +40,10 @@ public class PostAnalysisHook {
                 return "codex exec --full-auto \"" + text + "\"";
             case "gemini":
                 return "gemini -p \"" + text + "\" --yolo";
+            case "opencode":
+                // --standalone: the default shared background server would run the tools with its own
+                // environment, without the SOKRATES_* variables of this command.
+                return "opencode run --standalone --auto \"" + text + "\"";
             default:
                 return null;
         }

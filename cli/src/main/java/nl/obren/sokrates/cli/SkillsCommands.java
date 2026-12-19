@@ -47,7 +47,7 @@ class SkillsCommands {
             List<File> installed = installer.installInto(skills, target, copy);
             LOG.info((copy ? "Copied " : "Linked ") + installed.size() + " skills into " + target.getPath());
         }
-        LOG.info("Done. Ask your agent to \"use the sokrates skill\" in a repository, or run an analysis with -ai claude|codex|gemini.");
+        LOG.info("Done. Ask your agent to \"use the sokrates skill\" in a repository, or run an analysis with -ai claude|codex|gemini|opencode.");
     }
 
     /** The -target folders, else the project's skill folders with -project, else the agents' default folders. */
