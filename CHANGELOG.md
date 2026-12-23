@@ -20,6 +20,12 @@ The calculation is also much faster and needs far less memory when contributors 
 reformatting a whole repository: 100 contributors sharing 1,000 files took about 18 seconds per time window, now 25
 times as many files take less than a second.
 
+### Saving the report index is much faster with a long history
+
+The step `saving report/index` took a large part of the analysis time in repositories with a long history, many
+contributors or many file types, because of the "Per Language" charts of the Activity tab. On elastic/elasticsearch it
+went from 22.8 to 2.6 seconds, on apache/kafka from 2.5 to 0.6. The page is the same as before, byte for byte.
+
 ### Extracting the git history uses several threads
 
 `extractGitHistory` (also as part of `analyze`, `analyzeGitRepo` and the batch commands) compares the files of the

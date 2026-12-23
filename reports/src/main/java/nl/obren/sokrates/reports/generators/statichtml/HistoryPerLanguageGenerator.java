@@ -11,8 +11,6 @@ import nl.obren.sokrates.sourcecode.landscape.MergeExtension;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public class HistoryPerLanguageGenerator {
     public static final int MAX_HISTORY_WINDOW_SIZE = 20;
@@ -24,6 +22,8 @@ public class HistoryPerLanguageGenerator {
     private int max = 1;
     private List<String> timeSlots = new ArrayList<>();
     private List<HistoryPerExtension> history = new ArrayList<>();
+    // The history by extension and time slot (both ignoring case), so that a cell needs no scan of the history.
+    private final Map<String, Map<String, CellValues>> cells = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private RichTextReport report;
 
     private List<MergeExtension> mergeExtensions = new ArrayList<>();
@@ -93,9 +93,10 @@ public class HistoryPerLanguageGenerator {
     }
 
     // Merge the per-extension history by (mergedExtension, time slot) and derive the value scale (max)
-    // and the ordered time slots used by the rendering. Cell values are re-derived from the raw history
-    // in getCommitsCount, so the merged list is used only for the scale.
+    // and the ordered time slots used by the rendering. Cell values come from the raw history (indexCells),
+    // so the merged list is used only for the scale.
     private void computeMaxAndTimeSlots() {
+        indexCells();
         List<HistoryPerExtension> mergedHistory = new ArrayList<>();
         Map<String, HistoryPerExtension> mergedHistoryMap = new HashMap<>();
 
@@ -131,6 +132,22 @@ public class HistoryPerLanguageGenerator {
             this.max = Math.max(1, mergedHistory.stream().mapToInt(value -> getValue(value)).max().orElse(0));
         }
         this.timeSlots = computeTimeSlots();
+    }
+
+    private void indexCells() {
+        cells.clear();
+        this.history.forEach(item -> {
+            CellValues cell = cells.computeIfAbsent(item.getExtension(), extension -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER))
+                    .computeIfAbsent(item.getYear(), slot -> new CellValues());
+            cell.value += getValue(item);
+            cell.linesAdded += item.getLinesAdded();
+            cell.linesDeleted += item.getLinesDeleted();
+        });
+    }
+
+    private CellValues getCell(String name, String slot) {
+        Map<String, CellValues> slots = cells.get(name);
+        return slots != null ? slots.get(slot) : null;
     }
 
     // The ordered (latest-first) time slots the chart renders: from the current slot (per the analysis
@@ -315,7 +332,8 @@ public class HistoryPerLanguageGenerator {
     private static final int CHURN_LABEL_HEIGHT = 10;
 
     private void addChurnCell(String name, String slot) {
-        if (getCommitsCount(name, slot) == null) {
+        CellValues cell = getCell(name, slot);
+        if (cell == null) {
             report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: middle");
             report.addContentInDivWithTooltip("", "",
                     "margin: auto; width: 32px; background-color: lightgrey; height: 1px");
@@ -323,8 +341,8 @@ public class HistoryPerLanguageGenerator {
             return;
         }
         boolean recent = isRecent(slot);
-        int added = sumLines(name, slot, true);
-        int deleted = sumLines(name, slot, false);
+        int added = cell.linesAdded;
+        int deleted = cell.linesDeleted;
         int heightAdded = added > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * added / (double) max) : 0;
         int heightDeleted = deleted > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * deleted / (double) max) : 0;
         String title = HtmlEscapeUtils.escape(name) + " " + slot + ": +" + added + " / -" + deleted + " lines";
@@ -349,21 +367,13 @@ public class HistoryPerLanguageGenerator {
         report.endTableCell();
     }
 
-    private int sumLines(String name, String slot, boolean added) {
-        return this.history.stream()
-                .filter(h -> h.getExtension().equalsIgnoreCase(name) && h.getYear().equalsIgnoreCase(slot))
-                .mapToInt(h -> added ? h.getLinesAdded() : h.getLinesDeleted())
-                .sum();
-    }
-
     private String getBackgroundColor() {
         return mode == Mode.COMMITS ? "var(--sk-text, #343434)" : "skyblue";
     }
 
     private Integer getCommitsCount(String name, String slot) {
-        Stream<HistoryPerExtension> historyPerExtensionFiltered = this.history.stream().filter(h -> h.getExtension().equalsIgnoreCase(name) && h.getYear().equalsIgnoreCase(slot));
-        List<HistoryPerExtension> list = historyPerExtensionFiltered.collect(Collectors.toList());
-        return list.size() > 0 ? list.stream().mapToInt(item -> getValue(item)).sum() : null;
+        CellValues cell = getCell(name, slot);
+        return cell != null ? cell.value : null;
     }
 
     private void addHeader() {
@@ -393,6 +403,12 @@ public class HistoryPerLanguageGenerator {
             }
         }
         return extension.toLowerCase();
+    }
+
+    private static class CellValues {
+        private int value;
+        private int linesAdded;
+        private int linesDeleted;
     }
 
     public enum Mode {COMMITS, CONTRIBUTORS, CHURN}

@@ -101,6 +101,27 @@ class ScopePathsTest {
     }
 
     @Test
+    void perExtensionHistoryCountsACommitOverSeveralFilesOnce() {
+        FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
+        FileModificationHistory first = new FileModificationHistory("src/A.java");
+        first.setCommits(Arrays.asList(commit("c1", "2026-01-12", "a@x", 5, 1), commit("c2", "2026-01-13", "b@x", 1, 0)));
+        FileModificationHistory second = new FileModificationHistory("src/B.java");
+        second.setCommits(Collections.singletonList(commit("c1", "2026-01-12", "a@x", 7, 2)));
+        FileModificationHistory other = new FileModificationHistory("README.md");
+        other.setCommits(Collections.singletonList(commit("c1", "2026-01-12", "a@x", 3, 0)));
+        results.setHistory(Arrays.asList(first, second, other));
+
+        List<HistoryPerExtension> perYear = results.getHistoryPerExtensionPerYear();
+
+        assertEquals(2, perYear.size(), "java and md");
+        HistoryPerExtension java = perYear.stream().filter(h -> h.getExtension().equals("java")).findFirst().get();
+        assertEquals(2, java.getCommitsCount(), "c1 touches two java files but is one commit");
+        assertEquals(new java.util.HashSet<>(Arrays.asList("a@x", "b@x")), java.getContributors());
+        assertEquals(13, java.getLinesAdded());
+        assertEquals(3, java.getLinesDeleted());
+    }
+
+    @Test
     void perExtensionHistoryAccumulatesChurn() {
         FilesHistoryAnalysisResults results = new FilesHistoryAnalysisResults();
         FileModificationHistory java = new FileModificationHistory("src/App.java");

@@ -311,40 +311,39 @@ public class FilesHistoryAnalysisResults {
 
     private List<HistoryPerExtension> getHistoryPerExtensionPerTimeSlot(java.util.function.Predicate<String> lowercasePathFilter,
                                                                         java.util.function.Function<String, String> slotOf) {
-        Map<String, HistoryPerExtension> map = new HashMap<>();
-        Map<String, Set<String>> contributorsPerExtensionAndSlot = new HashMap<>();
-        Map<String, Set<String>> commitsPerExtensionAndSlot = new HashMap<>();
+        // The commit ids per (extension, slot) are kept apart, so that every file change costs one lookup:
+        // this runs per scope and time resolution over the whole history.
+        Map<String, Map<String, HistoryPerExtension>> slotsPerExtension = new HashMap<>();
+        Map<HistoryPerExtension, Set<String>> commitIds = new LinkedHashMap<>();
         this.history.stream()
                 .filter(item -> item.getPath() != null && lowercasePathFilter.test(item.getPath().toLowerCase()))
                 .forEach(item -> {
             String extension = ExtensionGroupExtractor.getExtension(item.getPath());
+            Map<String, HistoryPerExtension> slots = slotsPerExtension.computeIfAbsent(extension, key -> new HashMap<>());
             item.getCommits().forEach(commit -> {
                 String slot = slotOf.apply(commit.getDate());
                 if (slot.isEmpty()) {
                     return;
                 }
-                String key = extension + "::" + slot;
-                if (!map.containsKey(key)) {
-                    map.put(key, new HistoryPerExtension(extension, slot, 0));
+                HistoryPerExtension slotHistory = slots.get(slot);
+                if (slotHistory == null) {
+                    slotHistory = new HistoryPerExtension(extension, slot, 0);
+                    slots.put(slot, slotHistory);
+                    commitIds.put(slotHistory, new HashSet<>());
                 }
-
-                if (!commitsPerExtensionAndSlot.containsKey(key)) {
-                    commitsPerExtensionAndSlot.put(key, new HashSet<>());
-                }
-                commitsPerExtensionAndSlot.get(key).add(commit.getId());
-
-                if (!contributorsPerExtensionAndSlot.containsKey(key)) {
-                    contributorsPerExtensionAndSlot.put(key, new HashSet<>());
-                }
-                contributorsPerExtensionAndSlot.get(key).add(commit.getEmail());
-
-                map.get(key).setCommitsCount(commitsPerExtensionAndSlot.get(key).size());
-                map.get(key).getContributors().addAll(contributorsPerExtensionAndSlot.get(key));
-                map.get(key).setLinesAdded(map.get(key).getLinesAdded() + commit.getLinesAdded());
-                map.get(key).setLinesDeleted(map.get(key).getLinesDeleted() + commit.getLinesDeleted());
+                commitIds.get(slotHistory).add(commit.getId());
+                slotHistory.getContributors().add(commit.getEmail());
+                slotHistory.setLinesAdded(slotHistory.getLinesAdded() + commit.getLinesAdded());
+                slotHistory.setLinesDeleted(slotHistory.getLinesDeleted() + commit.getLinesDeleted());
             });
         });
 
+        // The order of this map is the order of the exported data and of equal rows in the charts.
+        Map<String, HistoryPerExtension> map = new HashMap<>();
+        commitIds.forEach((slotHistory, ids) -> {
+            slotHistory.setCommitsCount(ids.size());
+            map.put(slotHistory.getExtension() + "::" + slotHistory.getYear(), slotHistory);
+        });
         return new ArrayList<>(map.values());
     }
 
