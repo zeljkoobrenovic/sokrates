@@ -1,0 +1,53 @@
+codeanalyzer/src/main/java/nl/obren/sokrates/sourcecode/githistory/GitHistoryUtils.java
+  s_d5239b729e4194::t_ed98f4372c8417 97-106
+cli/src/main/java/nl/obren/sokrates/cli/OrganizationCommands.java
+  s_d5239b729e4194::t_ed98f4372c8417 135-137,170,220,232
+CHANGELOG.md
+  s_d5239b729e4194::t_29fe248368110b 26-32
+  s_d5239b729e4194::t_2200f75158a482 33-45
+README.md
+  s_d5239b729e4194::t_29fe248368110b 113,185
+cli/src/main/java/nl/obren/sokrates/cli/Commands.java
+  s_d5239b729e4194::t_29fe248368110b 56,59,123,209,574,640-641
+  s_d5239b729e4194::t_ed98f4372c8417 124-125,210,229,573,642-646
+  s_670efcb3c5a4d2::t_32daca36a86d30 647
+cli/src/main/java/nl/obren/sokrates/cli/GitRepoCommands.java
+  s_d5239b729e4194::t_ed98f4372c8417 93-95
+cli/src/main/java/nl/obren/sokrates/cli/CommandLineInterface.java
+  s_d5239b729e4194::t_ed98f4372c8417 378-385
+cli/src/main/java/nl/obren/sokrates/cli/LandscapeCommands.java
+  s_d5239b729e4194::t_ed98f4372c8417 27,37,170,173-177,179,191-194,208-210,221-225,234,246-259,265,268-280
+  s_d5239b729e4194::t_29fe248368110b 190,201-205,231-232,242-245,266-267,282,284
+cli/src/main/java/nl/obren/sokrates/cli/RepositoryProcess.java
+  s_d5239b729e4194::t_ed98f4372c8417 1-107,112-211
+  s_d5239b729e4194::t_2200f75158a482 108-111
+CLAUDE.md
+  s_d5239b729e4194::t_29fe248368110b 57
+cli/src/test/java/nl/obren/sokrates/cli/AnalyzeGitHubOrgCommandTest.java
+  s_d5239b729e4194::t_ed98f4372c8417 201-236,270-303
+  s_d5239b729e4194::t_29fe248368110b 237-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b5d90659bbc133910ea9b4c7d210d7f142bb282c",
+  "prompts": {},
+  "sessions": {
+    "s_670efcb3c5a4d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b788c33-b7ad-4776-b596-cdf3d9c17d5a",
+        "model": "unknown"
+      },
+      "human_author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    },
+    "s_d5239b729e4194": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "501a44e5-57e2-466e-98e8-8b8b43b0ae66",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
