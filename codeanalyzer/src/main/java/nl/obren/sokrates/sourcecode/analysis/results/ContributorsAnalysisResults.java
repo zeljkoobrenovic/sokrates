@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import nl.obren.sokrates.sourcecode.contributors.ContributionTimeSlot;
 import nl.obren.sokrates.sourcecode.contributors.Contributor;
 import nl.obren.sokrates.sourcecode.dependencies.ComponentDependency;
+import nl.obren.sokrates.sourcecode.landscape.PeopleDependencies;
 import nl.obren.sokrates.sourcecode.githistory.CommitsPerExtension;
 import nl.obren.sokrates.sourcecode.metrics.NumericMetric;
 
@@ -14,10 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 public class ContributorsAnalysisResults {
-    List<ComponentDependency> peopleDependencies30Days = new ArrayList<>();
-    List<ComponentDependency> peopleDependencies90Days = new ArrayList<>();
-    List<ComponentDependency> peopleDependencies180Days = new ArrayList<>();
-    List<ComponentDependency> peopleDependencies365Days = new ArrayList<>();
+    private PeopleDependencies peopleDependencies30Days = new PeopleDependencies();
+    private PeopleDependencies peopleDependencies90Days = new PeopleDependencies();
+    private PeopleDependencies peopleDependencies180Days = new PeopleDependencies();
+    private PeopleDependencies peopleDependencies365Days = new PeopleDependencies();
     private String latestCommitDate = "";
     private List<Contributor> contributors = new ArrayList<>();
     private List<ContributionTimeSlot> contributorsPerYear = new ArrayList<>();
@@ -199,42 +200,42 @@ public class ContributorsAnalysisResults {
     }
 
     @JsonIgnore
-    public List<ComponentDependency> getPeopleDependencies30Days() {
+    public PeopleDependencies getPeopleDependencies30Days() {
         return peopleDependencies30Days;
     }
 
     @JsonIgnore
-    public void setPeopleDependencies30Days(List<ComponentDependency> peopleDependencies30Days) {
+    public void setPeopleDependencies30Days(PeopleDependencies peopleDependencies30Days) {
         this.peopleDependencies30Days = peopleDependencies30Days;
     }
 
     @JsonIgnore
-    public List<ComponentDependency> getPeopleDependencies90Days() {
+    public PeopleDependencies getPeopleDependencies90Days() {
         return peopleDependencies90Days;
     }
 
     @JsonIgnore
-    public void setPeopleDependencies90Days(List<ComponentDependency> peopleDependencies90Days) {
+    public void setPeopleDependencies90Days(PeopleDependencies peopleDependencies90Days) {
         this.peopleDependencies90Days = peopleDependencies90Days;
     }
 
     @JsonIgnore
-    public List<ComponentDependency> getPeopleDependencies180Days() {
+    public PeopleDependencies getPeopleDependencies180Days() {
         return peopleDependencies180Days;
     }
 
     @JsonIgnore
-    public void setPeopleDependencies180Days(List<ComponentDependency> peopleDependencies180Days) {
+    public void setPeopleDependencies180Days(PeopleDependencies peopleDependencies180Days) {
         this.peopleDependencies180Days = peopleDependencies180Days;
     }
 
     @JsonIgnore
-    public List<ComponentDependency> getPeopleDependencies365Days() {
+    public PeopleDependencies getPeopleDependencies365Days() {
         return peopleDependencies365Days;
     }
 
     @JsonIgnore
-    public void setPeopleDependencies365Days(List<ComponentDependency> peopleDependencies365Days) {
+    public void setPeopleDependencies365Days(PeopleDependencies peopleDependencies365Days) {
         this.peopleDependencies365Days = peopleDependencies365Days;
     }
 

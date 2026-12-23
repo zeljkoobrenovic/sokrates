@@ -4,6 +4,7 @@ import nl.obren.sokrates.common.renderingutils.VisualizationTemplate;
 import nl.obren.sokrates.common.renderingutils.force3d.Force3DLink;
 import nl.obren.sokrates.common.renderingutils.force3d.Force3DNode;
 import nl.obren.sokrates.common.renderingutils.force3d.Force3DObject;
+import nl.obren.sokrates.common.utils.FormattingUtils;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.GraphvizDependencyRenderer;
 import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
@@ -12,6 +13,7 @@ import nl.obren.sokrates.sourcecode.dependencies.ComponentDependency;
 import nl.obren.sokrates.sourcecode.landscape.ContributionCounter;
 import nl.obren.sokrates.sourcecode.landscape.ContributorConnection;
 import nl.obren.sokrates.sourcecode.landscape.ContributorConnectionUtils;
+import nl.obren.sokrates.sourcecode.landscape.PeopleDependencies;
 import nl.obren.sokrates.sourcecode.landscape.analysis.ContributorConnections;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -38,21 +40,25 @@ class ContributorDependenciesRenderer {
         this.emailContributorMap = emailContributorMap;
     }
 
-    void renderPeopleDependencies(List<ComponentDependency> peopleDependencies,
+    void renderPeopleDependencies(PeopleDependencies peopleDependencies,
                                           List<ComponentDependency> peopleFileDependencies,
                                           int daysAgo,
                                           ContributionCounter contributionCounter,
                                           List<Contributor> contributors) {
-        if (peopleDependencies.size() > 0) {
+        if (peopleDependencies.getPairsCount() > 0) {
             report.addLevel2Header("Contributor Dependencies", "margin-top: 40px; margin-bottom: 0;");
             report.addParagraph("A contributor dependency is detected if two contributors have changed the same files in the past " + daysAgo + " days.",
                     "color: grey; font-size: 80%; margin-bottom: 12px;");
-            addDependenciesViaSharedFiles(peopleDependencies, peopleFileDependencies, daysAgo);
+            if (peopleDependencies.getPairsCount() > peopleDependencies.getStrongest().size()) {
+                report.addParagraph("There are " + FormattingUtils.formatCount(peopleDependencies.getPairsCount()) + " contributor dependencies. The graphs show the "
+                                + FormattingUtils.formatCount(peopleDependencies.getStrongest().size()) + " with most shared files; the numbers of connections include all of them.",
+                        "color: grey; font-size: 80%; margin-bottom: 12px;");
+            }
+            addDependenciesViaSharedFiles(peopleDependencies.getStrongest(), peopleFileDependencies, daysAgo);
 
             List<ContributorConnection> contributorConnections = ContributorConnectionUtils.getContributorConnections(peopleDependencies, contributors, contributionCounter);
             addContributors(contributorConnections);
-            // Built once: contributorConnections(...) rebuilds and re-sorts the same map each call.
-            List<ContributorConnections> connections = ContributorsReportGenerator.contributorConnections(peopleDependencies);
+            List<ContributorConnections> connections = peopleDependencies.getConnections();
             String cMedian = getRoundedValueOf(ContributorConnectionUtils.getCMedian(connections));
             report.addParagraph("C-median: " + cMedian, "margin-bottom: 0; margin-top: 10px;");
             report.addParagraph("A half of the contributors has more than " + cMedian + " connections, and a half has less than this number.",
@@ -134,8 +140,8 @@ class ContributorDependenciesRenderer {
         report.startDataTable();
         report.addTableHeader("", "Contributor 1", "Contributor 2", "# shared files");
         int index[] = {0};
-        if (peopleDependencies.size() > 100) {
-            peopleDependencies = peopleDependencies.subList(0, 100);
+        if (peopleDependencies.size() > PeopleDependencies.MAX_DEPENDENCIES_WITH_ITEMS) {
+            peopleDependencies = peopleDependencies.subList(0, PeopleDependencies.MAX_DEPENDENCIES_WITH_ITEMS);
         }
         peopleDependencies.forEach(dependency -> {
             index[0]++;
@@ -172,12 +178,8 @@ class ContributorDependenciesRenderer {
 
     private void addSharedFiles(ComponentDependency dependency) {
         List<String> data = dependency.getData();
-        boolean tooLong = data.size() > 100;
-        if (tooLong) {
-            data = data.subList(0, 100);
-        }
         data.forEach(path -> report.addHtmlContent("<br>" + HtmlEscapeUtils.escape(path)));
-        if (tooLong) {
+        if (dependency.getCount() > data.size()) {
             report.addHtmlContent("<br>...");
         }
     }

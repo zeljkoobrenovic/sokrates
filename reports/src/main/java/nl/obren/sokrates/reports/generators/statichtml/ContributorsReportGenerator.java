@@ -11,11 +11,9 @@ import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import nl.obren.sokrates.sourcecode.analysis.results.CodeAnalysisResults;
 import nl.obren.sokrates.sourcecode.analysis.results.ContributorsAnalysisResults;
 import nl.obren.sokrates.sourcecode.contributors.Contributor;
-import nl.obren.sokrates.sourcecode.dependencies.ComponentDependency;
 import nl.obren.sokrates.sourcecode.filehistory.DateUtils;
 import nl.obren.sokrates.sourcecode.githistory.ContributorPerExtensionStats;
 import nl.obren.sokrates.sourcecode.landscape.ContributionCounter;
-import nl.obren.sokrates.sourcecode.landscape.analysis.ContributorConnections;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -45,41 +43,6 @@ public class ContributorsReportGenerator {
                 emailStatsMap.get(email).add(Pair.of(commitsPerExtension.getExtension(), contributorPerExtensionStats));
             });
         });
-    }
-
-    public static List<ContributorConnections> contributorConnections(List<ComponentDependency> peopleDependencies) {
-        Map<String, ContributorConnections> map = new HashMap<>();
-
-        peopleDependencies.forEach(dependency -> {
-            String from = dependency.getFromComponent();
-            String to = dependency.getToComponent();
-
-            ContributorConnections contributorConnections1 = map.get(from);
-            ContributorConnections contributorConnections2 = map.get(to);
-
-            if (contributorConnections1 == null) {
-                contributorConnections1 = new ContributorConnections();
-                contributorConnections1.setEmail(from);
-                contributorConnections1.setConnectionsCount(1);
-                map.put(from, contributorConnections1);
-            } else {
-                contributorConnections1.setConnectionsCount(contributorConnections1.getConnectionsCount() + 1);
-            }
-
-            if (contributorConnections2 == null) {
-                contributorConnections2 = new ContributorConnections();
-                contributorConnections2.setEmail(to);
-                contributorConnections2.setConnectionsCount(1);
-                map.put(to, contributorConnections2);
-            } else {
-                contributorConnections2.setConnectionsCount(contributorConnections2.getConnectionsCount() + 1);
-            }
-        });
-
-        List<ContributorConnections> names = new ArrayList<>(map.values());
-        names.sort((a, b) -> b.getConnectionsCount() - a.getConnectionsCount());
-
-        return names;
     }
 
     public void addContributorsAnalysisToReport(File reportsFolder, RichTextReport report) {

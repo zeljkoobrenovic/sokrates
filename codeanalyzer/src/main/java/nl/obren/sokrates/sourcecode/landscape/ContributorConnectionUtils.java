@@ -17,98 +17,42 @@ public class ContributorConnectionUtils {
     public static final int MAX_HISTORY_LENGTH = 500000;
     public static final int MAX_PEOPLE_DEPENDENCIES_SIZE = 10000;
 
-    public static List<ContributorConnection> getContributorConnections(List<ComponentDependency> peopleDependencies,
+    public static List<ContributorConnection> getContributorConnections(PeopleDependencies peopleDependencies,
                                                                         List<Contributor> contributors, ContributionCounter contributionCounter) {
         List<ContributorConnection> contributorConnections = new ArrayList<>();
-        Map<String, ContributorConnection> map = new HashMap<>();
-        contributors.forEach(contributor -> {
-            ContributorConnection contributorConnection = new ContributorConnection(contributor.getEmail(), contributor.getUserName(), 0, contributionCounter.count(contributor));
-            map.put(contributor.getEmail(), contributorConnection);
-            contributorConnections.add(contributorConnection);
-        });
-        peopleDependencies.forEach(dependency -> {
-            String email1 = dependency.getFromComponent();
-            String email2 = dependency.getToComponent();
-            if (!email1.equalsIgnoreCase(email2)) {
-                ContributorConnection contributorConnection1 = map.get(email1);
-                if (contributorConnection1 != null) {
-                    contributorConnection1.setCount(contributorConnection1.getCount() + 1);
-                }
-                ContributorConnection contributorConnection2 = map.get(email2);
-                if (contributorConnection2 != null) {
-                    contributorConnection2.setCount(contributorConnection2.getCount() + 1);
-                }
-            }
-        });
+        contributors.forEach(contributor -> contributorConnections.add(new ContributorConnection(contributor.getEmail(), contributor.getUserName(),
+                peopleDependencies.getConnectionsCount(contributor.getEmail()), contributionCounter.count(contributor))));
         contributorConnections.sort((a, b) -> b.getCount() - a.getCount());
         return contributorConnections;
     }
 
-    public static List<ComponentDependency> getPeopleDependencies(CodeAnalysisResults codeAnalysisResults, int daysAgo) {
+    public static PeopleDependencies getPeopleDependencies(CodeAnalysisResults codeAnalysisResults, int daysAgo) {
         String processingName = "analysis/contributors/get people dependencies/" + daysAgo + " days";
         ProcessingStopwatch.start(processingName);
-        Map<String, List<String>> contributionMap = new HashMap<>();
+        Map<String, Set<String>> emailsPerPath = new HashMap<>();
+        Map<String, Boolean> dateInWindow = new HashMap<>();
 
-        codeAnalysisResults.getFilesHistoryAnalysisResults().getHistory(Integer.MAX_VALUE).forEach(fileModificationHistory -> {
-            fileModificationHistory.getCommits().stream()
-                    .filter(commit -> DateUtils.isCommittedBetween(commit.getDate(), 0, daysAgo))
-                    .forEach(commit -> addDistinct(contributionMap, fileModificationHistory.getPath(), commit.getEmail()));
+        codeAnalysisResults.getFilesHistoryAnalysisResults().getHistory(Integer.MAX_VALUE).forEach(fileModificationHistory ->
+                fileModificationHistory.getCommits().stream()
+                        .filter(commit -> dateInWindow.computeIfAbsent(commit.getDate(), date -> DateUtils.isCommittedBetween(date, 0, daysAgo)))
+                        .forEach(commit -> addDistinct(emailsPerPath, fileModificationHistory.getPath(), commit.getEmail())));
 
-        });
-
-        List<ComponentDependency> dependencies = new ArrayList<>();
-        Map<String, ComponentDependency> dependenciesMap = new HashMap<>();
-
-        contributionMap.keySet().forEach(path -> {
-            List<String> emails = contributionMap.get(path);
-            emails.forEach(email1 -> {
-                emails.forEach(email2 -> {
-                    if (dependencies.size() > MAX_PEOPLE_DEPENDENCIES_SIZE) {
-                        return;
-                    }
-                    if (email1.equalsIgnoreCase(email2)) return;
-
-                    ComponentDependency dependency = pairDependency(dependenciesMap, dependencies, email1, email2);
-
-                    if (!dependency.getData().contains(path)) {
-                        dependency.getData().add(path);
-                    }
-
-                    dependency.setCount(dependency.getData().size());
-                });
-            });
-        });
-        dependencies.sort((a, b) -> b.getCount() - a.getCount());
+        PeopleDependencies dependencies = PeoplePairsCounter.count(emailsPerPath);
         ProcessingStopwatch.end(processingName);
         return dependencies;
     }
 
-    /** Appends the value to the key's list unless already there (the list is created on first use). */
-    private static void addDistinct(Map<String, List<String>> map, String key, String value) {
-        if (map.containsKey(key)) {
-            List<String> values = map.get(key);
-            if (!values.contains(value)) {
-                values.add(value);
-            }
-        } else {
-            map.put(key, new ArrayList<>(Arrays.asList(value)));
+    /**
+     * Adds the value to the key's set, created on first use. Not with computeIfAbsent, as that gives a HashMap
+     * another iteration order, which decides about the order of equally strong dependencies in the reports.
+     */
+    private static void addDistinct(Map<String, Set<String>> map, String key, String value) {
+        Set<String> values = map.get(key);
+        if (values == null) {
+            values = new LinkedHashSet<>();
+            map.put(key, values);
         }
-    }
-
-    /** The dependency between two people in either direction, created (under email1::email2) and listed on first use. */
-    private static ComponentDependency pairDependency(Map<String, ComponentDependency> dependenciesMap, List<ComponentDependency> dependencies, String email1, String email2) {
-        String key1 = email1 + "::" + email2;
-        String key2 = email2 + "::" + email1;
-        if (dependenciesMap.containsKey(key1)) {
-            return dependenciesMap.get(key1);
-        }
-        if (dependenciesMap.containsKey(key2)) {
-            return dependenciesMap.get(key2);
-        }
-        ComponentDependency dependency = new ComponentDependency(email1, email2);
-        dependenciesMap.put(key1, dependency);
-        dependencies.add(dependency);
-        return dependency;
+        values.add(value);
     }
 
     public static List<ComponentDependency> getPeopleFileDependencies(CodeAnalysisResults codeAnalysisResults, int daysAgo) {
@@ -148,57 +92,17 @@ public class ContributorConnectionUtils {
         return dependencies;
     }
 
-    public static List<ComponentDependency> getPeopleDependencies(List<ContributorRepositories> contributors, int daysAgo1, int daysAgo2) {
-        Map<String, List<String>> repositoriesMap = new HashMap<>();
+    public static PeopleDependencies getPeopleDependencies(List<ContributorRepositories> contributors, int daysAgo1, int daysAgo2) {
+        Map<String, Set<String>> emailsPerRepository = new HashMap<>();
 
-        contributors.stream()
-                .forEach(contributorRepositories -> {
-                    contributorRepositories.getRepositories().stream()
-                            .filter(repository -> DateUtils.isAnyDateCommittedBetween(repository.getCommitDates(), daysAgo1, daysAgo2))
-                            .forEach(repository -> {
-                                String email = contributorRepositories.getContributor().getEmail();
-                                String repositoryName = "[" + repository.getRepositoryAnalysisResults().getAnalysisResults().getMetadata().getName() + "]";
-                                addDistinct(repositoriesMap, repositoryName, email);
-                            });
-                });
+        contributors.forEach(contributorRepositories -> contributorRepositories.getRepositories().stream()
+                .filter(repository -> DateUtils.isAnyDateCommittedBetween(repository.getCommitDates(), daysAgo1, daysAgo2))
+                .forEach(repository -> {
+                    String repositoryName = "[" + repository.getRepositoryAnalysisResults().getAnalysisResults().getMetadata().getName() + "]";
+                    addDistinct(emailsPerRepository, repositoryName, contributorRepositories.getContributor().getEmail());
+                }));
 
-        List<ComponentDependency> dependencies = new ArrayList<>();
-        Map<String, ComponentDependency> dependenciesMap = new HashMap<>();
-        Map<String, List<String>> repositoryNamesMap = new HashMap<>();
-
-        repositoriesMap.keySet().forEach(repositoryName -> {
-            List<String> emails = repositoriesMap.get(repositoryName);
-            emails.forEach(email1 -> {
-                emails.stream().filter(email2 -> !email1.equalsIgnoreCase(email2)).forEach(email2 -> {
-                    if (dependencies.size() > MAX_PEOPLE_DEPENDENCIES_SIZE) {
-                        return;
-                    }
-                    String key1 = email1 + "::" + email2;
-                    String key2 = email2 + "::" + email1;
-
-                    if (dependenciesMap.containsKey(key1)) {
-                        countRepositoryOnce(dependenciesMap, repositoryNamesMap, key1, repositoryName);
-                    } else if (dependenciesMap.containsKey(key2)) {
-                        countRepositoryOnce(dependenciesMap, repositoryNamesMap, key2, repositoryName);
-                    } else {
-                        ComponentDependency dependency = new ComponentDependency(email1, email2);
-                        dependenciesMap.put(key1, dependency);
-                        dependencies.add(dependency);
-                        repositoryNamesMap.put(key1, new ArrayList<>(Arrays.asList(repositoryName)));
-                    }
-                });
-            });
-        });
-
-        return dependencies;
-    }
-
-    /** Increments the pair's dependency for a repository not yet counted for it. */
-    private static void countRepositoryOnce(Map<String, ComponentDependency> dependenciesMap, Map<String, List<String>> repositoryNamesMap, String key, String repositoryName) {
-        if (!repositoryNamesMap.get(key).contains(repositoryName)) {
-            dependenciesMap.get(key).increment(1);
-            repositoryNamesMap.get(key).add(repositoryName);
-        }
+        return PeoplePairsCounter.count(emailsPerRepository);
     }
 
     public static List<ComponentDependency> getPeopleRepositoryDependencies(List<ContributorRepositories> contributors, int daysAgo1, int daysAgo2) {
@@ -253,41 +157,18 @@ public class ContributorConnectionUtils {
         return repositoryNames.size();
     }
 
-    public static List<ContributorConnections> getConnectionsViaRepositories(List<ContributorRepositories> contributors, List<ComponentDependency> peopleDependencies, int daysAgo1, int daysAgo2) {
-        Map<String, ContributorConnections> map = new HashMap<>();
+    public static List<ContributorConnections> getConnectionsViaRepositories(List<ContributorRepositories> contributors, PeopleDependencies peopleDependencies, int daysAgo1, int daysAgo2) {
+        Map<String, Set<String>> repositoriesPerPerson = new HashMap<>();
+        contributors.forEach(contributorRepositories -> contributorRepositories.getRepositories().stream()
+                .filter(repository -> DateUtils.isAnyDateCommittedBetween(repository.getCommitDates(), daysAgo1, daysAgo2))
+                .forEach(repository -> repositoriesPerPerson
+                        .computeIfAbsent(contributorRepositories.getContributor().getEmail().toLowerCase(Locale.ROOT), email -> new HashSet<>())
+                        .add(repository.getRepositoryAnalysisResults().getAnalysisResults().getMetadata().getName())));
 
-        peopleDependencies.forEach(dependency -> {
-            String from = dependency.getFromComponent();
-            String to = dependency.getToComponent();
-
-            ContributorConnections contributorConnections1 = map.get(from);
-            ContributorConnections contributorConnections2 = map.get(to);
-
-            if (contributorConnections1 == null) {
-                contributorConnections1 = new ContributorConnections();
-                contributorConnections1.setEmail(from);
-                contributorConnections1.setRepositoriesCount(ContributorConnectionUtils.getRepositoryCount(contributors, from, daysAgo1, daysAgo2));
-                contributorConnections1.setConnectionsCount(1);
-                map.put(from, contributorConnections1);
-            } else {
-                contributorConnections1.setConnectionsCount(contributorConnections1.getConnectionsCount() + 1);
-            }
-
-            if (contributorConnections2 == null) {
-                contributorConnections2 = new ContributorConnections();
-                contributorConnections2.setEmail(to);
-                contributorConnections2.setRepositoriesCount(ContributorConnectionUtils.getRepositoryCount(contributors, to, daysAgo1, daysAgo2));
-                contributorConnections2.setConnectionsCount(1);
-                map.put(to, contributorConnections2);
-            } else {
-                contributorConnections2.setConnectionsCount(contributorConnections2.getConnectionsCount() + 1);
-            }
-        });
-
-        List<ContributorConnections> names = new ArrayList<>(map.values());
-        names.sort((a, b) -> b.getConnectionsCount() - a.getConnectionsCount());
-
-        return names;
+        List<ContributorConnections> connections = peopleDependencies.getConnections();
+        connections.forEach(connection -> connection.setRepositoriesCount(
+                repositoriesPerPerson.getOrDefault(connection.getEmail().toLowerCase(Locale.ROOT), Collections.emptySet()).size()));
+        return connections;
     }
 
     public static List<ComponentDependency> getRepositoryDependenciesViaPeople(List<ContributorRepositories> contributors, int daysAgo1, int daysAgo2) {

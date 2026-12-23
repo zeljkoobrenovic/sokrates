@@ -232,16 +232,16 @@ public class LandscapeAnalyzer {
         LOG.info("Updating people dependencies....");
         List<ContributorRepositories> contributors = landscapeAnalysisResults.getContributors();
         LOG.info("Updating people dependencies in past 30d....");
-        List<ComponentDependency> peopleDependencies30Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 30);
-        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies30Days(peopleDependencies30Days);
+        PeopleDependencies peopleDependencies30Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 30);
+        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies30Days(peopleDependencies30Days.getStrongest());
         List<ComponentDependency> peopleRepositoryDependencies30Days = ContributorConnectionUtils.getPeopleRepositoryDependencies(contributors, 0, 30);
         landscapeAnalysisResults.getPeopleConnections().setPeopleRepositoryDependencies30Days(peopleRepositoryDependencies30Days);
         LOG.info("Updating people dependencies in past 90d....");
-        List<ComponentDependency> peopleDependencies90Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 90);
-        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies90Days(peopleDependencies90Days);
+        PeopleDependencies peopleDependencies90Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 90);
+        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies90Days(peopleDependencies90Days.getStrongest());
         LOG.info("Updating people dependencies in past 180d....");
-        List<ComponentDependency> peopleDependencies180Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 180);
-        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies180Days(peopleDependencies180Days);
+        PeopleDependencies peopleDependencies180Days = ContributorConnectionUtils.getPeopleDependencies(contributors, 0, 180);
+        landscapeAnalysisResults.getPeopleConnections().setPeopleDependencies180Days(peopleDependencies180Days.getStrongest());
 
         List<ContributorConnections> connectionsViaRepositories30Days = ContributorConnectionUtils.getConnectionsViaRepositories(contributors, peopleDependencies30Days, 0, 30);
         List<ContributorConnections> connectionsViaRepositories90Days = ContributorConnectionUtils.getConnectionsViaRepositories(contributors, peopleDependencies90Days, 0, 90);
@@ -278,7 +278,7 @@ public class LandscapeAnalyzer {
         landscapeAnalysisResults.getPeopleConnections().setcMedian180Days(ContributorConnectionUtils.getCMedian(connectionsViaRepositories180Days));
         landscapeAnalysisResults.getPeopleConnections().setpMedian180Days(ContributorConnectionUtils.getPMedian(connectionsViaRepositories180Days));
 
-        landscapeAnalysisResults.getPeopleConnections().setC2cConnectionsCount30Days(peopleDependencies30Days.size());
+        landscapeAnalysisResults.getPeopleConnections().setC2cConnectionsCount30Days(peopleDependencies30Days.getPairsCount());
         landscapeAnalysisResults.getPeopleConnections().setC2pConnectionsCount30Days(connectionsViaRepositories30Days.stream().mapToInt(c -> c.getConnectionsCount()).sum());
 
         LOG.info("Adding history....");
@@ -291,7 +291,7 @@ public class LandscapeAnalyzer {
         for (int i = 0; i < 12; i++) {
             int daysAgo1 = i * 30;
             int daysAgo2 = (i + 1) * 30;
-            List<ComponentDependency> peopleDependencies30Days = ContributorConnectionUtils.getPeopleDependencies(contributors, daysAgo1, daysAgo2);
+            PeopleDependencies peopleDependencies30Days = ContributorConnectionUtils.getPeopleDependencies(contributors, daysAgo1, daysAgo2);
             List<ContributorConnections> connectionsViaRepositories30Days = ContributorConnectionUtils.getConnectionsViaRepositories(contributors, peopleDependencies30Days, daysAgo1, daysAgo2);
             landscapeAnalysisResults.getPeopleConnections().getcIndex30DaysHistory().add(ContributorConnectionUtils.getCIndex(connectionsViaRepositories30Days));
             landscapeAnalysisResults.getPeopleConnections().getpIndex30DaysHistory().add(ContributorConnectionUtils.getPIndex(connectionsViaRepositories30Days));
@@ -301,7 +301,7 @@ public class LandscapeAnalyzer {
             landscapeAnalysisResults.getPeopleConnections().getpMedian30DaysHistory().add(ContributorConnectionUtils.getPMedian(connectionsViaRepositories30Days));
             int connectionSum = connectionsViaRepositories30Days.stream().mapToInt(c -> c.getConnectionsCount()).sum();
             landscapeAnalysisResults.getPeopleConnections().getConnectionsViaRepositories30DaysCountHistory().add((double) connectionSum);
-            landscapeAnalysisResults.getPeopleConnections().getPeopleDependenciesCount30DaysHistory().add((double) peopleDependencies30Days.size());
+            landscapeAnalysisResults.getPeopleConnections().getPeopleDependenciesCount30DaysHistory().add((double) peopleDependencies30Days.getPairsCount());
             landscapeAnalysisResults.getPeopleConnections().getActiveContributors30DaysHistory().add((double) ContributorConnectionUtils.getContributorsActiveInPeriodCount(contributors, daysAgo1, daysAgo2));
         }
     }

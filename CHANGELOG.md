@@ -5,6 +5,21 @@ everything listed under the most recent date.
 
 ## 2026-12-23
 
+### Contributor dependencies count all pairs of contributors
+
+The contributor dependencies (contributors who changed the same files, in a landscape the same repositories) stopped
+counting at about 10,000 pairs, in arbitrary order. In repositories and landscapes with more pairs than that, the
+numbers of shared files were too low, pairs were missing from the top of the table, and the C-median, C-mean, C-index
+and connection counts came from the incomplete list. Now all pairs are counted, so these numbers change with the next
+analysis: shared files and connections go up (elastic/kibana, past year: at most 2,229 files shared by two contributors
+instead of 74), while a median can also go down, as contributors with few connections are no longer left out. A
+landscape's history of these numbers is recalculated as well. The graphs show the 10,000 strongest dependencies, and
+the Contributors report says so when there are more. With fewer pairs the numbers are the same as before.
+
+The calculation is also much faster and needs far less memory when contributors share many files, for example after
+reformatting a whole repository: 100 contributors sharing 1,000 files took about 18 seconds per time window, now 25
+times as many files take less than a second.
+
 ### Extracting the git history uses several threads
 
 `extractGitHistory` (also as part of `analyze`, `analyzeGitRepo` and the batch commands) compares the files of the
