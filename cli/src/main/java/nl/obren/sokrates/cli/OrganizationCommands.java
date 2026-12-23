@@ -132,7 +132,9 @@ public class OrganizationCommands {
         cli.updateDateParam(cmd);
 
         CodeHostRepoFilter filter = repoFilterFromCommandLine(cmd);
-        if (filter == null) {
+        Integer repoTimeout = cmd.hasOption(commands.getRepoTimeout().getOpt())
+                ? nonNegativeIntOption(cmd, commands.getRepoTimeout()) : Integer.valueOf(Commands.DEFAULT_REPO_TIMEOUT_SECONDS);
+        if (filter == null || repoTimeout == null) {
             return;
         }
         boolean listOnly = cmd.hasOption(commands.getListOnly().getOpt());
@@ -165,7 +167,7 @@ public class OrganizationCommands {
                 LOG.warn("No repository of " + login + " is selected; its landscape is not updated.");
                 continue;
             }
-            File reportsFolder = analyzeOrganizationLandscape(cmd, orgRoot, listing, commandName, prune, dataOnly);
+            File reportsFolder = analyzeOrganizationLandscape(cmd, orgRoot, listing, commandName, repoTimeout, prune, dataOnly);
             if (reportsFolder == null) {
                 failed.add(login);
                 continue;
@@ -215,7 +217,7 @@ public class OrganizationCommands {
     }
 
     /** Clones and analyzes the selected repositories into the organization folder and updates its landscape; null when nothing could be analyzed. */
-    private File analyzeOrganizationLandscape(CommandLine cmd, File orgRoot, OrganizationListing listing, String commandName, boolean prune, boolean dataOnly) throws IOException {
+    private File analyzeOrganizationLandscape(CommandLine cmd, File orgRoot, OrganizationListing listing, String commandName, int repoTimeout, boolean prune, boolean dataOnly) throws IOException {
         CodeHostOrg org = listing.org;
         List<String> urls = listing.repos.stream().map(CodeHostRepo::getCloneUrl).collect(Collectors.toList());
         Map<String, File> outputFolders = new LinkedHashMap<>();
@@ -227,7 +229,7 @@ public class OrganizationCommands {
             }
             repoByUrl.put(repo.getCloneUrl(), repo);
         });
-        LandscapeCommands.RepositoryBatch batch = cli.landscapeCommands.analyzeRepositoriesIntoLandscape(cmd, orgRoot, urls, outputFolders::get, commandName, repoByUrl);
+        LandscapeCommands.RepositoryBatch batch = cli.landscapeCommands.analyzeRepositoriesIntoLandscape(cmd, orgRoot, urls, outputFolders::get, commandName, repoByUrl, repoTimeout);
         if (batch.nothingAnalyzed()) {
             return null;
         }

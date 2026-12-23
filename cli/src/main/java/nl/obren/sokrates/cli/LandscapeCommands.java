@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Collectors;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * The analyzeLandscape / updateLandscape command and the landscape batch steps the organization commands
@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
  */
 class LandscapeCommands {
     private static final Log LOG = LogFactory.getLog(LandscapeCommands.class);
+    static final String ERRORS_FILE_NAME = "errors.txt";
     private final CommandLineInterface cli;
     private final Commands commands;
 
@@ -166,12 +167,16 @@ class LandscapeCommands {
 
     /** Same, with the output folder of each URL chosen by {@code outputFolderFor} (analyzeGitHubOrg uses <org>/<repository>). */
     RepositoryBatch analyzeRepositoriesIntoLandscape(CommandLine cmd, File root, List<String> urls, Function<String, File> outputFolderFor, String producer) throws IOException {
-        return analyzeRepositoriesIntoLandscape(cmd, root, urls, outputFolderFor, producer, Map.of());
+        return analyzeRepositoriesIntoLandscape(cmd, root, urls, outputFolderFor, producer, Map.of(), 0);
     }
 
-    /** Same, with what the code host's listing said about each URL ({@code listing}: url -> repository), so the report metadata needs no extra API call. */
+    /**
+     * Same, with what the code host's listing said about each URL ({@code listing}: url -> repository), so the report
+     * metadata needs no extra API call, and with a time limit per repository: with {@code repoTimeoutSeconds} > 0 each one
+     * runs in a process of its own ({@link RepositoryProcess}), and those stopped at the limit are listed in <root>/errors.txt.
+     */
     RepositoryBatch analyzeRepositoriesIntoLandscape(CommandLine cmd, File root, List<String> urls, Function<String, File> outputFolderFor, String producer,
-                                                           Map<String, CodeHostRepo> listing) throws IOException {
+                                                           Map<String, CodeHostRepo> listing, int repoTimeoutSeconds) throws IOException {
         RepositoryBatch batch = new RepositoryBatch();
         int depth = 0;
         String depthValue = cmd.getOptionValue(commands.getDepth().getOpt());
@@ -182,15 +187,27 @@ class LandscapeCommands {
             }
             depth = Integer.parseInt(depthValue.trim());
         }
+        boolean skipExisting = cmd.hasOption(Commands.ARG_SKIP_EXISTING);
+        File errorsFile = new File(root, ERRORS_FILE_NAME);
+        if (producesErrorsFile(producer)) {
+            FileUtils.deleteQuietly(errorsFile);   // it tells about the last run only
+        }
         int index = 0;
         for (String url : urls) {
             index++;
             LOG.info("");
             LOG.info("=== Repository " + index + " of " + urls.size() + ": " + url + " ===");
             File output = outputFolderFor.apply(url);
+            if (skipExisting && hasAnalysisResults(output)) {
+                LOG.info("Skipped: " + output.getPath() + " already has analysis results (-" + Commands.ARG_SKIP_EXISTING + ").");
+                batch.skipped.add(url);
+                continue;
+            }
             GitRepoCommands.CloneOutcome outcome;
             try {
-                outcome = cli.gitRepoCommands.analyzeGitRepoInto(cmd, url, output, null, depth, producer, listing.get(url));
+                outcome = repoTimeoutSeconds > 0
+                        ? new RepositoryProcess(cli).analyze(cmd, producer, url, output, depth, listing.get(url), repoTimeoutSeconds)
+                        : cli.gitRepoCommands.analyzeGitRepoInto(cmd, url, output, null, depth, producer, listing.get(url));
             } catch (Exception e) {
                 LOG.error("Analysis of " + url + " failed: " + e.getMessage());
                 outcome = GitRepoCommands.CloneOutcome.FAILED;
@@ -201,14 +218,20 @@ class LandscapeCommands {
                         + Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB); continuing with the next repository. Give Java more memory with -Xmx to include it.");
                 outcome = GitRepoCommands.CloneOutcome.FAILED;
             }
-            (outcome == GitRepoCommands.CloneOutcome.ANALYZED ? batch.analyzed : outcome == GitRepoCommands.CloneOutcome.NOT_FOUND ? batch.notFound : batch.failed).add(url);
+            batch.urlsWith(outcome).add(url);
+            if (outcome == GitRepoCommands.CloneOutcome.TIMED_OUT) {
+                // Rewritten at every timeout, so the list is there even when the run itself is stopped.
+                writeTimedOut(errorsFile, batch.timedOut, repoTimeoutSeconds);
+            }
             // Per-analysis static caches (the recursive landscape update resets them the same way).
             DateUtils.reset();
             RegexUtils.reset();
         }
         LOG.info("");
-        LOG.info("Analyzed " + batch.analyzed.size() + " of " + urls.size() + " repositories into " + root.getPath());
+        LOG.info("Analyzed " + batch.analyzed.size() + " of " + urls.size() + " repositories into " + root.getPath()
+                + (batch.skipped.isEmpty() ? "" : "; " + batch.skipped.size() + " skipped because they already have analysis results"));
         batch.failed.forEach(url -> LOG.error(" - failed: " + url));
+        batch.timedOut.forEach(url -> LOG.error(" - timed out: " + url + " (listed in " + errorsFile.getPath() + ")"));
         batch.notFound.forEach(url -> LOG.error(" - does not exist: " + url));
         if (batch.nothingAnalyzed()) {
             LOG.error("No repository could be analyzed; the landscape is not updated.");
@@ -216,14 +239,49 @@ class LandscapeCommands {
         return batch;
     }
 
+    /** Whether the folder holds a finished analysis, the one a landscape reads (data.zip, or loose files in older reports); a config.json alone does not count. */
+    private static boolean hasAnalysisResults(File output) {
+        File data = new File(new File(output, "reports"), "data");
+        return new File(data, "data.zip").exists() || new File(data, "analysisResults.json").exists();
+    }
+
+    private static boolean producesErrorsFile(String producer) {
+        return Commands.ANALYZE_GITHUB_ORG.equals(producer) || Commands.ANALYZE_GITLAB_GROUP.equals(producer);
+    }
+
+    /** <root>/errors.txt: the clone URLs of the repositories stopped at the time limit, one per line. */
+    private static void writeTimedOut(File file, List<String> urls, int timeoutSeconds) throws IOException {
+        List<String> lines = new ArrayList<>();
+        lines.add("# " + urls.size() + " repositories timed out (-" + Commands.ARG_REPO_TIMEOUT + " " + timeoutSeconds + " seconds) on " + DateUtils.getAnalysisDate());
+        lines.addAll(urls);
+        FileUtils.writeLines(file, UTF_8.name(), lines);
+    }
+
     /** The outcome of a batch of clone-and-analyze steps. */
     static class RepositoryBatch {
         final List<String> analyzed = new ArrayList<>();
         final List<String> failed = new ArrayList<>();
         final List<String> notFound = new ArrayList<>();
+        final List<String> timedOut = new ArrayList<>();
+        /** Left as they are because of -skipExisting. */
+        final List<String> skipped = new ArrayList<>();
 
+        List<String> urlsWith(GitRepoCommands.CloneOutcome outcome) {
+            switch (outcome) {
+                case ANALYZED:
+                    return analyzed;
+                case NOT_FOUND:
+                    return notFound;
+                case TIMED_OUT:
+                    return timedOut;
+                default:
+                    return failed;
+            }
+        }
+
+        /** No repository has results from this run or (-skipExisting) an earlier one: there is nothing to aggregate. */
         boolean nothingAnalyzed() {
-            return analyzed.isEmpty();
+            return analyzed.isEmpty() && skipped.isEmpty();
         }
     }
 

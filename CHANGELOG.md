@@ -23,6 +23,26 @@ memory while the JSON data is saved now fails the analysis too; before, an incom
 
 ## 2026-12-19
 
+### `-skipExisting` for `analyzeGitHubOrg` and `analyzeGitLabGroup`
+
+With `-skipExisting`, repositories that already have analysis results (`<org>/<repo>/reports/data`) are not analyzed
+again: useful to continue an interrupted run or to add only new repositories. They stay in the landscape, which is
+updated as usual, but are not refreshed even when the repository has changed. A folder with only a `config.json`
+is still analyzed. Without the option every selected repository is analyzed again, as before.
+
+### A time limit per repository for `analyzeGitHubOrg` and `analyzeGitLabGroup`
+
+Each repository now gets at most one hour; `-repoTimeout <seconds>` changes the limit and `-repoTimeout 0` removes
+it. The limit covers the clone, the analysis and the `-postAnalysis` / `-ai` command together, so raise it when an
+AI scan of a large repository needs longer. A repository that exceeds it is stopped (with everything it started)
+and skipped, the run goes on with the next one, and an earlier analysis of it is kept. The clone URLs of the
+repositories that timed out are listed in `<org>/errors.txt`, next to `repos.txt`; every run starts the file anew,
+and there is none when nothing timed out.
+
+To make this possible each repository runs in a Java process of its own, started with the same JVM options
+(`-Xmx` applies to each process), so one that runs out of memory no longer ends the whole run either. With
+`-repoTimeout 0` everything runs in one process, as before. The existing `-timeout` still limits the whole run.
+
 ### `-ai opencode`
 
 `-ai` accepts `opencode` next to `claude`, `codex` and `gemini`, on every command that has the option. It runs

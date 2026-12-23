@@ -94,6 +94,16 @@ public class GitHistoryUtils {
         }
     }
 
+    /** The anonymized names given so far in this JVM (email -> "Contributor N"), to continue the numbering in another process. */
+    public static Map<String, String> getAnonymizedEmails() {
+        return new HashMap<>(anonymizeEmails);
+    }
+
+    /** Takes over the names given by another process, so the same person keeps one name across a run's repositories. */
+    public static void addAnonymizedEmails(Map<String, String> names) {
+        anonymizeEmails.putAll(names);
+    }
+
     /**
      * Reads the optional git-commits.txt sidecar into a sha -> first-message-line map. Returns an
      * empty map when the file is absent (older extractions) or unreadable, so consumers degrade

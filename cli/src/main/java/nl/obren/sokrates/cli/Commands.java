@@ -53,10 +53,10 @@ public class Commands {
     public static final String ANALYZE_LANDSCAPE_DESCRIPTION = "Creates or updates a Sokrates landscape report aggregating the repository analyses found under the analysis root (the landscape counterpart of analyze). With -url (repeatable) and/or -urls <file> (one git URL per line, # comments), it first runs analyzeGitRepo for each URL into <analysisRoot>/<owner>/<repository> (a failing repository is logged and skipped; -prune deletes the kept analyses of repositories no longer listed or no longer existing), then builds the landscape; without URLs it aggregates what is already there. Same options as updateLandscape, which is kept as the older name.";
 
     public static final String ANALYZE_GITHUB_ORG = "analyzeGitHubOrg";
-    public static final String ANALYZE_GITHUB_ORG_DESCRIPTION = "Analyzes whole GitHub organizations (or user accounts): for every -org (repeatable) and/or login in -orgs <file>, lists its repositories with the GitHub REST API, filters them (forks and archived repositories are excluded unless -includeForks / -includeArchived; -pushedWithinDays, -includeRepoNamePattern / -excludeRepoNamePattern and -maxRepos narrow further), writes the selection to <analysisRoot>/<org>/repos.txt, analyzes each repository into <analysisRoot>/<org>/<repository> (the analyzeGitRepo step) and builds a landscape per organization in <analysisRoot>/<org>/_sokrates_landscape, named, described, linked and branded from the organization's GitHub profile (only fields you have not set). With several organizations a parent landscape in <analysisRoot>/_sokrates_landscape lists them as sub-landscapes. -listOnly just writes repos.txt; -prune deletes analyses of repositories no longer selected. Set SOKRATES_GIT_TOKEN for private repositories and the higher API rate limit.";
+    public static final String ANALYZE_GITHUB_ORG_DESCRIPTION = "Analyzes whole GitHub organizations (or user accounts): for every -org (repeatable) and/or login in -orgs <file>, lists its repositories with the GitHub REST API, filters them (forks and archived repositories are excluded unless -includeForks / -includeArchived; -pushedWithinDays, -includeRepoNamePattern / -excludeRepoNamePattern and -maxRepos narrow further), writes the selection to <analysisRoot>/<org>/repos.txt, analyzes each repository into <analysisRoot>/<org>/<repository> (the analyzeGitRepo step) and builds a landscape per organization in <analysisRoot>/<org>/_sokrates_landscape, named, described, linked and branded from the organization's GitHub profile (only fields you have not set). With several organizations a parent landscape in <analysisRoot>/_sokrates_landscape lists them as sub-landscapes. A repository that takes longer than -repoTimeout (default 1 hour) is stopped, skipped and listed in <analysisRoot>/<org>/errors.txt. -skipExisting leaves repositories that already have analysis results as they are. -listOnly just writes repos.txt; -prune deletes analyses of repositories no longer selected. Set SOKRATES_GIT_TOKEN for private repositories and the higher API rate limit.";
 
     public static final String ANALYZE_GITLAB_GROUP = "analyzeGitLabGroup";
-    public static final String ANALYZE_GITLAB_GROUP_DESCRIPTION = "The GitLab counterpart of analyzeGitHubOrg: for every -group (repeatable; a full path like gitlab-org/ci-cd or a URL, a username also works) and/or path in -groups <file>, lists the projects of the group and all its subgroups with the GitLab REST API (gitlab.com, or the instance given with -gitlabUrl or by a -group URL), filters them with the same options (forks and archived excluded unless -includeForks / -includeArchived; -pushedWithinDays, -includeRepoNamePattern / -excludeRepoNamePattern, -maxRepos), writes the selection to <analysisRoot>/<group path>/repos.txt, analyzes each project into <analysisRoot>/<group path>/<project path> (subgroups kept as folders) and builds a landscape per group in <analysisRoot>/<group path>/_sokrates_landscape, named, described, linked and branded from the group's profile (only fields you have not set); several groups get a parent landscape. -listOnly and -prune as for analyzeGitHubOrg. Set SOKRATES_GIT_TOKEN (sent as PRIVATE-TOKEN) for private groups.";
+    public static final String ANALYZE_GITLAB_GROUP_DESCRIPTION = "The GitLab counterpart of analyzeGitHubOrg: for every -group (repeatable; a full path like gitlab-org/ci-cd or a URL, a username also works) and/or path in -groups <file>, lists the projects of the group and all its subgroups with the GitLab REST API (gitlab.com, or the instance given with -gitlabUrl or by a -group URL), filters them with the same options (forks and archived excluded unless -includeForks / -includeArchived; -pushedWithinDays, -includeRepoNamePattern / -excludeRepoNamePattern, -maxRepos), writes the selection to <analysisRoot>/<group path>/repos.txt, analyzes each project into <analysisRoot>/<group path>/<project path> (subgroups kept as folders) and builds a landscape per group in <analysisRoot>/<group path>/_sokrates_landscape, named, described, linked and branded from the group's profile (only fields you have not set); several groups get a parent landscape. -repoTimeout (with errors.txt), -skipExisting, -listOnly and -prune as for analyzeGitHubOrg. Set SOKRATES_GIT_TOKEN (sent as PRIVATE-TOKEN) for private groups.";
 
     public static final String UPDATE_LANDSCAPE = "updateLandscape";
     public static final String UPDATE_LANDSCAPE_DESCRIPTION = "Updates or creates a Sokrates landscape report, aggregating results of multiple analyses; with -url / -urls it first clones and analyzes those git repositories (the older name of analyzeLandscape, same options)";
@@ -120,6 +120,9 @@ public class Commands {
     public static final String ARG_INCLUDE_REPO_NAME_PATTERN = "includeRepoNamePattern";
     public static final String ARG_EXCLUDE_REPO_NAME_PATTERN = "excludeRepoNamePattern";
     public static final String ARG_MAX_REPOS = "maxRepos";
+    public static final String ARG_SKIP_EXISTING = "skipExisting";
+    public static final String ARG_REPO_TIMEOUT = "repoTimeout";
+    public static final int DEFAULT_REPO_TIMEOUT_SECONDS = 3600;
     public static final String ARG_LIST_ONLY = "listOnly";
     public static final String ARG_PRUNE = "prune";
     public static final String ARG_POST_ANALYSIS = "postAnalysis";
@@ -203,6 +206,8 @@ public class Commands {
     private Option includeRepoNamePattern = new Option(ARG_INCLUDE_REPO_NAME_PATTERN, true, "[OPTIONAL] only repositories whose name (or owner/name) matches this regex entirely, case-insensitive; repeatable, any match keeps the repository");
     private Option excludeRepoNamePattern = new Option(ARG_EXCLUDE_REPO_NAME_PATTERN, true, "[OPTIONAL] skips repositories whose name (or owner/name) matches this regex entirely, case-insensitive; repeatable");
     private Option maxRepos = new Option(ARG_MAX_REPOS, true, "[OPTIONAL] keeps at most N repositories per organization, the most recently pushed ones");
+    private Option skipExisting = new Option(ARG_SKIP_EXISTING, false, "[OPTIONAL] does not analyze repositories that already have analysis results (<org>/<repository>/reports/data); they stay in the landscape as they are, even when the repository has changed since. By default every selected repository is analyzed again");
+    private Option repoTimeout = new Option(ARG_REPO_TIMEOUT, true, "[OPTIONAL] the time limit in seconds for each repository: clone, analysis and post-analysis command together (default " + DEFAULT_REPO_TIMEOUT_SECONDS + " = 1 hour; 0 = no limit). A repository that exceeds it is stopped and skipped, an earlier analysis of it is kept, and it is listed in <analysisRoot>/<org>/errors.txt");
     private Option postAnalysis = new Option(ARG_POST_ANALYSIS, true, "[OPTIONAL] a shell command to run in the analyzed source tree right after the analysis (for a cloned repository: while the clone still exists), e.g. an AI coding agent in headless mode running the sokrates-skills; whatever it writes under _sokrates/ is kept with the analysis. Environment: SOKRATES_REPO_URL, SOKRATES_REPO_NAME, SOKRATES_SRC_ROOT, SOKRATES_ANALYSIS_FOLDER, SOKRATES_REPORTS_FOLDER, SOKRATES_OUTPUT_FOLDER. A failing command is logged, the analysis is kept.");
     private Option ai = new Option(ARG_AI, true, "[OPTIONAL] a preset for -postAnalysis: claude, codex, gemini or opencode — that agent's headless command running -aiPrompt (the agent CLI and the sokrates-skills must be installed; an explicit -postAnalysis wins)");
     private Option aiPrompt = new Option(ARG_AI_PROMPT, true, "[OPTIONAL] the prompt the -ai preset gives the agent (default: \"" + PostAnalysisHook.DEFAULT_PROMPT + "\")");
@@ -221,6 +226,7 @@ public class Commands {
         includeRepoNamePattern.setArgName("regex");
         excludeRepoNamePattern.setArgName("regex");
         maxRepos.setArgName("count");
+        repoTimeout.setArgName("seconds");
         postAnalysis.setArgName("command");
         ai.setArgName("claude|codex|gemini|opencode");
         aiPrompt.setArgName("text");
@@ -564,6 +570,8 @@ public class Commands {
         options.addOption(includeRepoNamePattern);
         options.addOption(excludeRepoNamePattern);
         options.addOption(maxRepos);
+        options.addOption(repoTimeout);
+        options.addOption(skipExisting);
         options.addOption(listOnly);
         options.addOption(prune);
         options.addOption(depth);
@@ -627,6 +635,14 @@ public class Commands {
 
     public Option getMaxRepos() {
         return maxRepos;
+    }
+
+    public Option getSkipExisting() {
+        return skipExisting;
+    }
+
+    public Option getRepoTimeout() {
+        return repoTimeout;
     }
 
     public Option getPostAnalysis() {

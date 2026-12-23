@@ -198,6 +198,109 @@ class AnalyzeGitHubOrgCommandTest {
         }
     }
 
+    @Test
+    void aRepositoryOverTheTimeLimitIsStoppedAndListed(@TempDir Path tmp) throws Exception {
+        File alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com");
+        File beta = bareRepoWithHistory(tmp, "beta", "bob@example.com");
+        File root = tmp.resolve("landscapes").toFile();
+        File pid = tmp.resolve("pid").toFile();
+        File clone = tmp.resolve("clone").toFile();
+        FakeGitHub gitHub = new FakeGitHub();
+        gitHub.orgs.put("acme", new CodeHostOrg("acme", "Acme", "", "https://github.com/acme", ""));
+        // beta is the most recently pushed one, so it runs first: the batch has to go on after its timeout.
+        gitHub.repos.put("acme", List.of(repo("acme", "beta", beta, 1, false, false), repo("acme", "alpha", alpha, 2, false, false)));
+        CommandLineInterface cli = new CommandLineInterface();
+        cli.setGitHubOrgClient(gitHub);
+        File acme = new File(root, "acme");
+        File errors = new File(acme, "errors.txt");
+
+        String hang = "case \"$SOKRATES_REPO_URL\" in *beta*) echo $$ > '" + pid + "'; echo \"$SOKRATES_SRC_ROOT\" > '" + clone + "'; sleep 300; true;; esac";
+        cli.run(new String[]{"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly", "-repoTimeout", "25", "-postAnalysis", hang});
+
+        List<String> lines = FileUtils.readLines(errors, UTF_8);
+        assertTrue(lines.get(0).startsWith("# 1 repositories timed out (-repoTimeout 25 seconds) on "), lines.get(0));
+        assertEquals(List.of(beta.toURI().toString()), lines.subList(1, lines.size()));
+        assertFalse(new File(acme, "beta/config.json").exists(), "the stopped analysis is not kept");
+        assertTrue(new File(acme, "alpha/reports/data/data.zip").exists(), "the next repository is analyzed");
+        assertTrue(new File(acme, "_sokrates_landscape/data/data.zip").exists(), "the landscape is built from the others");
+        long hookPid = Long.parseLong(FileUtils.readFileToString(pid, UTF_8).trim());
+        assertFalse(ProcessHandle.of(hookPid).map(ProcessHandle::isAlive).orElse(false), "what the analysis started is stopped too");
+        assertFalse(new File(FileUtils.readFileToString(clone, UTF_8).trim()).exists(), "the clone is deleted");
+
+        // The next run, without a limit, analyzes it and clears the list.
+        cli.run(new String[]{"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly", "-repoTimeout", "0"});
+        assertTrue(new File(acme, "beta/reports/data/data.zip").exists());
+        assertFalse(errors.exists(), "errors.txt tells about the last run only");
+    }
+
+    @Test
+    void skipExistingAnalyzesOnlyRepositoriesWithoutResults(@TempDir Path tmp) throws Exception {
+        File alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com");
+        File beta = bareRepoWithHistory(tmp, "beta", "bob@example.com");
+        File root = tmp.resolve("landscapes").toFile();
+        FakeGitHub gitHub = new FakeGitHub();
+        gitHub.orgs.put("acme", new CodeHostOrg("acme", "Acme", "", "https://github.com/acme", ""));
+        gitHub.repos.put("acme", List.of(repo("acme", "alpha", alpha, 1, false, false)));
+        CommandLineInterface cli = new CommandLineInterface();
+        cli.setGitHubOrgClient(gitHub);
+        cli.run(new String[]{"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly", "-repoTimeout", "0"});
+        File alphaData = new File(root, "acme/alpha/reports/data/data.zip");
+        File betaData = new File(root, "acme/beta/reports/data/data.zip");
+        File landscapeData = new File(root, "acme/_sokrates_landscape/data/data.zip");
+        assertTrue(alphaData.setLastModified(1_000_000_000_000L));
+
+        // beta has only a (kept) configuration, no results: it is analyzed.
+        gitHub.repos.put("acme", List.of(repo("acme", "alpha", alpha, 1, false, false), repo("acme", "beta", beta, 2, false, false)));
+        FileUtils.copyFile(new File(root, "acme/alpha/config.json"), new File(root, "acme/beta/config.json"));
+        String[] skipping = {"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly", "-repoTimeout", "0", "-skipExisting"};
+        cli.run(skipping);
+        assertEquals(1_000_000_000_000L, alphaData.lastModified(), "alpha is left as it is");
+        assertTrue(betaData.exists(), "a folder without results is analyzed");
+
+        // With everything skipped the landscape is still updated, over the existing analyses.
+        FileUtils.delete(landscapeData);
+        cli.run(skipping);
+        assertTrue(landscapeData.exists());
+
+        cli.run(new String[]{"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly", "-repoTimeout", "0"});
+        assertNotEquals(1_000_000_000_000L, alphaData.lastModified(), "by default it is analyzed again");
+    }
+
+    @Test
+    void anonymizedContributorsKeepDistinctNamesAcrossRepositories(@TempDir Path tmp) throws Exception {
+        File alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com");
+        File beta = bareRepoWithHistory(tmp, "beta", "bob@example.com");
+        File root = tmp.resolve("landscapes").toFile();
+        FakeGitHub gitHub = new FakeGitHub();
+        gitHub.orgs.put("acme", new CodeHostOrg("acme", "Acme", "", "https://github.com/acme", ""));
+        gitHub.repos.put("acme", List.of(repo("acme", "alpha", alpha, 1, false, false), repo("acme", "beta", beta, 2, false, false)));
+        CommandLineInterface cli = new CommandLineInterface();
+        cli.setGitHubOrgClient(gitHub);
+        String[] args = {"analyzeGitHubOrg", "-org", "acme", "-analysisRoot", root.getPath(), "-dataOnly"};
+        cli.run(args);
+        for (String name : List.of("alpha", "beta")) {
+            File folder = new File(root, "acme/" + name);
+            nl.obren.sokrates.sourcecode.core.CodeConfiguration config = repoConfig(folder);
+            config.getFileHistoryAnalysis().setAnonymizeContributors(true);
+            FileUtils.write(new File(folder, "config.json"), new nl.obren.sokrates.common.io.JsonGenerator().generate(config), UTF_8);
+        }
+
+        cli.run(args);
+
+        String first = anonymizedContributor(new File(root, "acme/alpha"));
+        String second = anonymizedContributor(new File(root, "acme/beta"));
+        assertNotEquals(first, second, "two people are not merged into one, although each repository runs in its own process");
+    }
+
+    private static String anonymizedContributor(File folder) throws IOException {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new File(folder, "reports/data/data.zip"))) {
+            String results = new String(zip.getInputStream(zip.getEntry("analysisResults.json")).readAllBytes(), UTF_8);
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"(Contributor \\d+)\"").matcher(results);
+            assertTrue(matcher.find(), "an anonymized contributor");
+            return matcher.group(1);
+        }
+    }
+
     private static File bareRepoWithHistory(Path tmp, String name, String email) throws Exception {
         File work = tmp.resolve("work-" + name).toFile();
         File bare = tmp.resolve(name + ".git").toFile();

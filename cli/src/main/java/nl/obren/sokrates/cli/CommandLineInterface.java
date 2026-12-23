@@ -375,6 +375,14 @@ public class CommandLineInterface {
     // How many times this run has executed the post-analysis command (bounded by -aiMaxRepos).
     private int postAnalysisRuns = 0;
 
+    int getPostAnalysisRuns() {
+        return postAnalysisRuns;
+    }
+
+    void setPostAnalysisRuns(int postAnalysisRuns) {
+        this.postAnalysisRuns = postAnalysisRuns;
+    }
+
     /**
      * Runs the -postAnalysis / -ai command unless it would redo work: the kept analysis'
      * post-analysis.json says which command last ran on which head commit, and an unchanged

@@ -90,7 +90,9 @@ class GitRepoCommands {
         /** The clone failed for a reason that may pass (network, credentials, a bad branch): keep any earlier analysis. */
         FAILED,
         /** The remote repository does not exist (any more, or for these credentials): -prune may delete its analysis. */
-        NOT_FOUND
+        NOT_FOUND,
+        /** Stopped at the -repoTimeout limit ({@link RepositoryProcess}): keep any earlier analysis. */
+        TIMED_OUT
     }
 
     CloneOutcome analyzeGitRepoInto(CommandLine cmd, String url, File output, String branch, int depth, String producer, CodeHostRepo listed) throws IOException {
