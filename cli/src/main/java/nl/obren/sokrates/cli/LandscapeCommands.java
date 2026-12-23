@@ -214,8 +214,7 @@ class LandscapeCommands {
             } catch (OutOfMemoryError e) {
                 // One repository too big for the heap must not lose the batch: its analysis is garbage by
                 // now (generateReports lets go of it) and an analysis kept from an earlier run is untouched.
-                LOG.error("Analysis of " + url + " ran out of memory (" + e.getMessage() + ", maximum heap "
-                        + Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB); continuing with the next repository. Give Java more memory with -Xmx to include it.");
+                LOG.error(outOfMemoryMessage(url, e));
                 outcome = GitRepoCommands.CloneOutcome.FAILED;
             }
             batch.urlsWith(outcome).add(url);
@@ -237,6 +236,12 @@ class LandscapeCommands {
             LOG.error("No repository could be analyzed; the landscape is not updated.");
         }
         return batch;
+    }
+
+    /** What to tell about a repository too big for the heap, in this process or in one of its own ({@link RepositoryProcess}). */
+    static String outOfMemoryMessage(String url, OutOfMemoryError e) {
+        return "Analysis of " + url + " ran out of memory (" + e.getMessage() + ", maximum heap "
+                + Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB); continuing with the next repository. Give Java more memory with -Xmx to include it.";
     }
 
     /** Whether the folder holds a finished analysis, the one a landscape reads (data.zip, or loose files in older reports); a config.json alone does not count. */

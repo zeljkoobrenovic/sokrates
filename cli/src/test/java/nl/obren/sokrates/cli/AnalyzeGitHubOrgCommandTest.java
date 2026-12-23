@@ -234,6 +234,30 @@ class AnalyzeGitHubOrgCommandTest {
     }
 
     @Test
+    void aRepositoryProcessThatRunsOutOfMemoryReportsAFailure(@TempDir Path tmp) throws Exception {
+        String alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com").toURI().toString();
+        CommandLineInterface outOfMemory = new CommandLineInterface() {
+            @Override
+            File analyze(org.apache.commons.cli.CommandLine cmd, File folder, boolean skipGitHistory, String repoUrl, File keptFolder, CodeHostRepo listed) {
+                throw new OutOfMemoryError("Java heap space");
+            }
+        };
+        RepositoryProcess.Request request = new RepositoryProcess.Request();
+        request.command = "analyzeGitHubOrg";
+        request.args = List.of("-org", "acme", "-dataOnly");
+        request.url = alpha;
+        request.output = tmp.resolve("acme/alpha").toString();
+        request.postAnalysisRuns = 2;
+
+        RepositoryProcess.Result result = RepositoryProcess.run(request, outOfMemory);
+
+        assertEquals(GitRepoCommands.CloneOutcome.FAILED, result.outcome);
+        assertEquals(2, result.postAnalysisRuns, "the state shared between the repositories still travels back");
+        String message = LandscapeCommands.outOfMemoryMessage(alpha, new OutOfMemoryError("Java heap space"));
+        assertTrue(message.contains(alpha) && message.contains("-Xmx"), message);
+    }
+
+    @Test
     void skipExistingAnalyzesOnlyRepositoriesWithoutResults(@TempDir Path tmp) throws Exception {
         File alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com");
         File beta = bareRepoWithHistory(tmp, "beta", "bob@example.com");

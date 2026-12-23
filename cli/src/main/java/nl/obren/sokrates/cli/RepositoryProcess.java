@@ -9,6 +9,7 @@ import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.Options;
+import org.apache.commons.cli.ParseException;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -133,12 +134,16 @@ class RepositoryProcess {
         ProcessingStopwatch.startAsReference(ProcessingStopwatch.EVERYTHING);
         File folder = new File(args[0]);
         Request request = (Request) new JsonMapper().getObject(FileUtils.readFileToString(new File(folder, REQUEST_FILE), UTF_8), Request.class);
+        new JsonGenerator().generateToFile(run(request, new CommandLineInterface()), new File(folder, RESULT_FILE));
+        System.exit(0);
+    }
 
+    /** The step itself, in the child process; a repository that fails or is too big for the heap is reported as FAILED. */
+    static Result run(Request request, CommandLineInterface cli) throws ParseException {
         Commands commands = new Commands();
         Options options = Commands.ANALYZE_GITLAB_GROUP.equals(request.command) ? commands.getAnalyzeGitLabGroupOptions() : commands.getAnalyzeGitHubOrgOptions();
         CommandLine cmd = new DefaultParser().parse(options, request.args.toArray(new String[0]));
 
-        CommandLineInterface cli = new CommandLineInterface();
         cli.setPostAnalysisRuns(request.postAnalysisRuns);
         GitHistoryUtils.addAnonymizedEmails(request.anonymizedContributors);
 
@@ -147,11 +152,12 @@ class RepositoryProcess {
             result.outcome = cli.gitRepoCommands.analyzeGitRepoInto(cmd, request.url, new File(request.output), null, request.depth, request.command, request.listed);
         } catch (Exception e) {
             LOG.error("Analysis of " + request.url + " failed: " + e.getMessage());
+        } catch (OutOfMemoryError e) {
+            LOG.error(LandscapeCommands.outOfMemoryMessage(request.url, e));
         }
         result.postAnalysisRuns = cli.getPostAnalysisRuns();
         result.anonymizedContributors = GitHistoryUtils.getAnonymizedEmails();
-        new JsonGenerator().generateToFile(result, new File(folder, RESULT_FILE));
-        System.exit(0);
+        return result;
     }
 
     /** This JVM's java, options (memory settings, system properties) and class path, with the temporary folder as java.io.tmpdir. */
