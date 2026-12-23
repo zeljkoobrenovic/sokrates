@@ -5,6 +5,15 @@ everything listed under the most recent date.
 
 ## 2026-12-23
 
+### Extracting the git history uses several threads
+
+`extractGitHistory` (also as part of `analyze`, `analyzeGitRepo` and the batch commands) compares the files of the
+commits on up to 8 threads: one per processor, and at most one per 256 MB of heap. With 8 threads it was about 3
+times faster in our measurements. File changes that a merge commit repeats from the commits it merges are no longer
+compared again, which saves another 25 to 35% on histories with many merges (git/git, elastic/elasticsearch). The
+extracted files are the same as before, line by line. On a machine where the extraction should not take all
+processors, limit them with the JVM option `-XX:ActiveProcessorCount=<n>`.
+
 ### Analyses need much less memory
 
 A repository's analysis keeps far less in memory, so big repositories fit in a smaller heap. On apache/kafka the

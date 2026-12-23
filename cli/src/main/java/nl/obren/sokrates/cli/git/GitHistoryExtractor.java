@@ -9,7 +9,6 @@ import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.diff.DiffAlgorithm;
 import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffFormatter;
-import org.eclipse.jgit.diff.Edit;
 import org.eclipse.jgit.diff.RawTextComparator;
 import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Repository;
@@ -21,14 +20,50 @@ import org.eclipse.jgit.util.io.DisabledOutputStream;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.OutputStreamWriter;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
+/**
+ * Writes git-history.txt and its two sidecars. Diffing the files is nearly all of the work, so the commits
+ * are diffed in chunks on several threads, while the calling thread walks the log and writes the results
+ * in log order: the output does not depend on the number of threads.
+ */
 public class GitHistoryExtractor {
     private static final Log LOG = LogFactory.getLog(GitHistoryExtractor.class);
+
+    private static final int COMMITS_PER_CHUNK = 32;
+    // Bounds the results waiting to be written, and so the memory they take.
+    private static final int MAX_PENDING_CHUNKS_PER_THREAD = 8;
+    private static final int MAX_THREADS = 8;
+    // Every thread holds the two versions of the file it diffs (JGit loads up to 50 MB each).
+    private static final long HEAP_PER_THREAD = 256L * 1024 * 1024;
+
+    private final int threads;
+
+    public GitHistoryExtractor() {
+        this(defaultThreads(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory()));
+    }
+
+    GitHistoryExtractor(int threads) {
+        this.threads = threads;
+    }
+
+    static int defaultThreads(int processors, long maxHeap) {
+        return (int) Math.max(1, Math.min(Math.min(processors, MAX_THREADS), maxHeap / HEAP_PER_THREAD));
+    }
 
     /**
      * Writes the commit's message trailers (Co-authored-by etc.), any "Message-Signature:" tool
@@ -56,12 +91,9 @@ public class GitHistoryExtractor {
         File gitHistoryFile = new File(root, GitHistoryUtils.GIT_HISTORY_FILE_NAME);
         File gitCommitsFile = new File(root, GitHistoryUtils.GIT_COMMITS_FILE_NAME);
         File gitTrailersFile = new File(root, GitHistoryUtils.GIT_COMMIT_TRAILERS_FILE_NAME);
-        // SimpleDateFormat is not thread-safe, but this loop is single-threaded; hoisting it out
-        // of the per-line loop avoids allocating one instance per file change (millions on big repos).
-        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd");
-        long count = 0;
+        long count;
         try {
-            LOG.info("Extracting git history...");
+            LOG.info("Extracting git history (" + threads + (threads == 1 ? " thread" : " threads") + ")...");
             Repository repo = builder.setGitDir(new File(root, ".git")).setMustExist(true).build();
             Git git = new Git(repo);
             Iterable<RevCommit> log = git.log().call();
@@ -74,25 +106,8 @@ public class GitHistoryExtractor {
                  Writer commitsWriter = new BufferedWriter(new OutputStreamWriter(
                          Files.newOutputStream(gitCommitsFile.toPath()), StandardCharsets.UTF_8), 1 << 16);
                  Writer trailersWriter = new BufferedWriter(new OutputStreamWriter(
-                         Files.newOutputStream(gitTrailersFile.toPath()), StandardCharsets.UTF_8), 1 << 16);
-                 DiffFormatter diffFormatter = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
-
-                // One DiffFormatter reused across all commits (it is repository-scoped). Use the
-                // histogram diff with whitespace-insensitive comparison; detecting renames is the
-                // single most expensive option, so leave it off for speed (renamed files still show
-                // up under their new path, just without rename linkage).
-                diffFormatter.setRepository(repo);
-                diffFormatter.setDiffAlgorithm(DiffAlgorithm.getAlgorithm(
-                        DiffAlgorithm.SupportedAlgorithm.HISTOGRAM));
-                diffFormatter.setDiffComparator(RawTextComparator.WS_IGNORE_ALL);
-                diffFormatter.setDetectRenames(false);
-
-                for (RevCommit rev : log) {
-                    if (rev.getParentCount() == 0) {
-                        continue;
-                    }
-                    count += writeCommit(rev, diffFormatter, format, writer, commitsWriter, trailersWriter);
-                }
+                         Files.newOutputStream(gitTrailersFile.toPath()), StandardCharsets.UTF_8), 1 << 16)) {
+                count = writeCommits(repo, log, writer, commitsWriter, trailersWriter);
             }
             LOG.info("Extracted " + count + " file changes");
         } catch (IOException | GitAPIException e) {
@@ -100,11 +115,100 @@ public class GitHistoryExtractor {
         }
     }
 
+    private long writeCommits(Repository repo, Iterable<RevCommit> log, Writer writer, Writer commitsWriter, Writer trailersWriter) throws IOException {
+        long count = 0;
+        LineChurnCache churnCache = new LineChurnCache();
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            Queue<Future<ChunkResult>> pending = new ArrayDeque<>();
+            List<RevCommit> chunk = new ArrayList<>(COMMITS_PER_CHUNK);
+            for (RevCommit rev : log) {
+                if (rev.getParentCount() == 0) {
+                    continue;
+                }
+                chunk.add(rev);
+                if (chunk.size() == COMMITS_PER_CHUNK) {
+                    List<RevCommit> commits = chunk;
+                    pending.add(executor.submit(() -> diffChunk(repo, commits, churnCache)));
+                    chunk = new ArrayList<>(COMMITS_PER_CHUNK);
+                    if (pending.size() >= threads * MAX_PENDING_CHUNKS_PER_THREAD) {
+                        count += resultOf(pending.remove()).writeTo(writer, commitsWriter, trailersWriter);
+                    }
+                }
+            }
+            List<RevCommit> lastCommits = chunk;
+            pending.add(executor.submit(() -> diffChunk(repo, lastCommits, churnCache)));
+            while (!pending.isEmpty()) {
+                count += resultOf(pending.remove()).writeTo(writer, commitsWriter, trailersWriter);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        return count;
+    }
+
+    /** The chunk's result; what went wrong in the worker (out of memory included) is thrown as is. */
+    private static ChunkResult resultOf(Future<ChunkResult> future) throws IOException {
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Interrupted while extracting the git history");
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException) {
+                throw (IOException) cause;
+            }
+            if (cause instanceof Error) {
+                throw (Error) cause;
+            }
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            throw new IOException(cause);
+        }
+    }
+
+    /** Runs on a worker thread. DiffFormatter and SimpleDateFormat are not thread-safe, so each chunk has its own. */
+    private ChunkResult diffChunk(Repository repo, List<RevCommit> commits, LineChurnCache churnCache) throws IOException {
+        ChunkResult result = new ChunkResult();
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd");
+        try (DiffFormatter diffFormatter = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
+            // Use the histogram diff with whitespace-insensitive comparison; detecting renames is
+            // expensive, so leave it off for speed (renamed files still show up under their new
+            // path, just without rename linkage).
+            diffFormatter.setRepository(repo);
+            diffFormatter.setDiffAlgorithm(DiffAlgorithm.getAlgorithm(
+                    DiffAlgorithm.SupportedAlgorithm.HISTOGRAM));
+            diffFormatter.setDiffComparator(RawTextComparator.WS_IGNORE_ALL);
+            diffFormatter.setDetectRenames(false);
+            for (RevCommit rev : commits) {
+                writeCommit(rev, diffFormatter, churnCache, format, result);
+            }
+        }
+        return result;
+    }
+
+    /** The lines of one chunk of commits for the three files. */
+    private static class ChunkResult {
+        private final StringWriter history = new StringWriter();
+        private final StringWriter commits = new StringWriter();
+        private final StringWriter trailers = new StringWriter();
+        private long count;
+
+        private long writeTo(Writer writer, Writer commitsWriter, Writer trailersWriter) throws IOException {
+            writer.append(history.getBuffer());
+            commitsWriter.append(commits.getBuffer());
+            trailersWriter.append(trailers.getBuffer());
+            return count;
+        }
+    }
+
     /**
      * One history line per file the commit changed, plus the commit's message and trailer sidecar lines when
-     * it produced at least one such line (the ones consumers can join on). Returns the number of history lines.
+     * it produced at least one such line (the ones consumers can join on).
      */
-    private long writeCommit(RevCommit rev, DiffFormatter diffFormatter, SimpleDateFormat format, Writer writer, Writer commitsWriter, Writer trailersWriter) throws IOException {
+    private void writeCommit(RevCommit rev, DiffFormatter diffFormatter, LineChurnCache churnCache, SimpleDateFormat format, ChunkResult result) throws IOException {
         RevCommit prev = rev.getParent(0);
         PersonIdent authorIdent = rev.getAuthorIdent();
         String date = format.format(authorIdent.getWhen());
@@ -123,15 +227,10 @@ public class GitHistoryExtractor {
             if (path.equals("/dev/null")) {
                 continue;
             }
-            int added = 0;
-            int deleted = 0;
-            for (Edit edit : diffFormatter.toFileHeader(entry).toEditList()) {
-                added += edit.getEndB() - edit.getBeginB();
-                deleted += edit.getEndA() - edit.getBeginA();
-            }
+            LineChurnCache.LineChurn churn = churnCache.churnOf(entry, diffFormatter);
             String safePath = path.replace(" ", "&nbsp;");
-            writer.write(date + " " + email + " " + commitId + " "
-                    + safePath + " " + safeName + " " + added + " " + deleted + "\n");
+            result.history.write(date + " " + email + " " + commitId + " "
+                    + safePath + " " + safeName + " " + churn.added() + " " + churn.deleted() + "\n");
             count++;
         }
         // Sidecar with the commit message's first line, only for commits that
@@ -139,9 +238,9 @@ public class GitHistoryExtractor {
         // See GitHistoryUtils.GIT_COMMITS_FILE_NAME for the format contract.
         if (count > 0) {
             String message = rev.getShortMessage().replaceAll("[\\r\\n]+", " ").trim();
-            commitsWriter.write(commitId + " " + message + "\n");
-            writeTrailers(trailersWriter, rev, commitId, email);
+            result.commits.write(commitId + " " + message + "\n");
+            writeTrailers(result.trailers, rev, commitId, email);
         }
-        return count;
+        result.count += count;
     }
 }
