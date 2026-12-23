@@ -281,11 +281,11 @@ public class FileSizeReportGenerator {
     }
 
     private void addFilesWithMostLongLines(RichTextReport report) {
-        int threshold = 120;
+        int threshold = SourceFile.LONG_LINE_LENGTH;
         List<SourceFile> filesList = codeAnalysisResults.getFilesAnalysisResults().getAllFiles()
                 .stream().filter(sourceFile -> sourceFile.getLongLinesCount(threshold) > 0).collect(Collectors.toList());
         int count = filesList.size();
-        int sum = filesList.stream().map(s -> (int) s.getLongLinesCount(120)).collect(Collectors.summingInt(Integer::intValue));
+        int sum = filesList.stream().map(s -> (int) s.getLongLinesCount(threshold)).collect(Collectors.summingInt(Integer::intValue));
         filesList.sort((o1, o2) -> (int) (o2.getLongLinesCount(threshold) - o1.getLongLinesCount(threshold)));
         filesList = filesList.subList(0, Math.min(getMaxTopListSize(), filesList.size()));
         report.startSection("Files With Long Lines (Top " + filesList.size() + ")", "");

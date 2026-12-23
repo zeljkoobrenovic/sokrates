@@ -12,7 +12,6 @@ import org.apache.commons.io.FileUtils;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,11 +28,10 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * Generates the client-rendered commits explorer (commits-explorer.html) for an individual
  * repository report — the commit-level counterpart of {@link FilesExplorerGenerators} /
  * {@link UnitsExplorerGenerators}. No per-commit file list survives the analysis (the per-file and
- * per-commit pivots each drop the other side), so commits are reconstructed by re-reading
- * git-history.txt line-by-line via {@link GitHistoryUtils#parseLine} — deliberately NOT via
- * GitHistoryUtils.getHistoryFromFile, whose JVM-wide static cache is keyed on nothing and would
- * return another repository's history in a multi-repo process. parseLine applies the same
- * ignore/bots/anonymize/people-config rules as every other report, so counts reconcile.
+ * per-commit pivots each drop the other side), so commits are reconstructed from the parsed
+ * git-history.txt ({@link GitHistoryUtils#getHistoryFromFile}): the list the analysis itself used, so
+ * counts reconcile, and shared rather than parsed again, as a second copy of a big history does not
+ * fit in memory. The list is read-only here.
  */
 public class CommitsExplorerGenerators {
     /**
@@ -90,29 +88,15 @@ public class CommitsExplorerGenerators {
     }
 
     static List<FileUpdate> readFileUpdates(CodeAnalysisResults results, File sokratesConfigFolder) {
-        List<FileUpdate> updates = new ArrayList<>();
         if (sokratesConfigFolder == null) {
-            return updates;
+            return new ArrayList<>();
         }
         FileHistoryAnalysisConfig historyConfig = results.getCodeConfiguration().getFileHistoryAnalysis();
         File historyFile = historyConfig.getFilesHistoryFile(sokratesConfigFolder);
         if (!historyFile.exists()) {
-            return updates;
+            return new ArrayList<>();
         }
-        List<String> lines;
-        try {
-            lines = FileUtils.readLines(historyFile, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            e.printStackTrace();
-            return updates;
-        }
-        lines.forEach(line -> {
-            FileUpdate fileUpdate = GitHistoryUtils.parseLine(line, historyConfig);
-            if (fileUpdate != null) {
-                updates.add(fileUpdate);
-            }
-        });
-        return updates;
+        return GitHistoryUtils.getHistoryFromFile(historyFile, historyConfig);
     }
 
     /**

@@ -17,10 +17,13 @@ import java.util.Map;
 public class GitHistoryUtil {
     List<FileModificationHistory> files = new ArrayList<>();
     Map<String, FileModificationHistory> map = new HashMap<>();
+    // One id String per commit, shared by the CommitInfo of every file the commit touched.
+    private Map<String, String> commitInfoIds = new HashMap<>();
 
     public List<FileModificationHistory> importGitLsFilesExport(File file, FileHistoryAnalysisConfig config) {
         files = new ArrayList<>();
         map = new HashMap<>();
+        commitInfoIds = new HashMap<>();
         GitHistoryUtils.getHistoryFromFile(file, config).forEach(fileUpdate -> {
             processUpdate(fileUpdate);
         });
@@ -37,6 +40,10 @@ public class GitHistoryUtil {
         }
 
         CommitInfo commitInfo = new CommitInfo(fileUpdate.getCommitId(), fileUpdate.getDate());
+        String sharedId = commitInfoIds.putIfAbsent(commitInfo.getId(), commitInfo.getId());
+        if (sharedId != null) {
+            commitInfo.setId(sharedId);
+        }
         String authorEmail = fileUpdate.getAuthorEmail();
         commitInfo.setEmail(authorEmail);
         commitInfo.setLinesAdded(fileUpdate.getLinesAdded());

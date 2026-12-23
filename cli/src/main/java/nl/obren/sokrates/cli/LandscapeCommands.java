@@ -194,6 +194,12 @@ class LandscapeCommands {
             } catch (Exception e) {
                 LOG.error("Analysis of " + url + " failed: " + e.getMessage());
                 outcome = GitRepoCommands.CloneOutcome.FAILED;
+            } catch (OutOfMemoryError e) {
+                // One repository too big for the heap must not lose the batch: its analysis is garbage by
+                // now (generateReports lets go of it) and an analysis kept from an earlier run is untouched.
+                LOG.error("Analysis of " + url + " ran out of memory (" + e.getMessage() + ", maximum heap "
+                        + Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB); continuing with the next repository. Give Java more memory with -Xmx to include it.");
+                outcome = GitRepoCommands.CloneOutcome.FAILED;
             }
             (outcome == GitRepoCommands.CloneOutcome.ANALYZED ? batch.analyzed : outcome == GitRepoCommands.CloneOutcome.NOT_FOUND ? batch.notFound : batch.failed).add(url);
             // Per-analysis static caches (the recursive landscape update resets them the same way).

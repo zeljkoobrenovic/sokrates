@@ -18,6 +18,7 @@ import nl.obren.sokrates.sourcecode.filehistory.DateUtils;
 import nl.obren.sokrates.sourcecode.landscape.PersonConfig;
 import nl.obren.sokrates.sourcecode.operations.ComplexOperation;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.LineIterator;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -62,6 +63,36 @@ public class GitHistoryUtils {
     private static String coAuthorsCacheFile = null;
     private static Map<String, List<CoAuthor>> coAuthorsCache = null;
     private static Map<String, String> anonymizeEmails = new HashMap<>();
+    private static final java.util.regex.Pattern FROM_FIRST_SPACE = java.util.regex.Pattern.compile(" .*");
+
+    /**
+     * Drops the parsed history and co-authors of the file last read: a big repository's history is
+     * large, and must neither outlive its analysis nor be reused by a later one with another
+     * configuration. The anonymization numbering stays (it is JVM-wide on purpose).
+     */
+    public static void clearHistoryCache() {
+        updatesFile = null;
+        updates = null;
+        coAuthorsCacheFile = null;
+        coAuthorsCache = null;
+    }
+
+    /**
+     * What the lines of one history file have in common. Dates, people, shas and paths repeat on
+     * many lines, so equal values share one String, and each identity is resolved (ignore,
+     * transform, people config, bots: all regex work) once instead of once per line.
+     */
+    private static class ParsingContext {
+        final Map<String, String> strings = new HashMap<>();
+        final Map<String, Optional<String>> normalizedEmails = new HashMap<>();
+        final Map<String, Boolean> bots = new HashMap<>();
+        final Map<List<String>, String[]> identities = new HashMap<>();
+
+        String shared(String value) {
+            String existing = strings.putIfAbsent(value, value);
+            return existing != null ? existing : value;
+        }
+    }
 
     /**
      * Reads the optional git-commits.txt sidecar into a sha -> first-message-line map. Returns an
@@ -259,29 +290,25 @@ public class GitHistoryUtils {
         updatesFile = key;
         updates = new ArrayList<>();
         LOG.info("Reading history from file");
-        List<String> lines;
-        try {
-            lines = FileUtils.readLines(file, StandardCharsets.UTF_8);
+        ParsingContext context = new ParsingContext();
+        int count = 0;
+        // Line by line: the raw text of a big history does not have to fit in memory next to the parsed one.
+        try (LineIterator lines = FileUtils.lineIterator(file, StandardCharsets.UTF_8.name())) {
+            while (lines.hasNext()) {
+                String line = lines.next();
+                count += 1;
+                if (count % 1000 == 1) {
+                    LOG.info("Reading commit line " + count + ": " + StringUtils.abbreviate(line, 64));
+                }
+                FileUpdate fileUpdate = parseLine(line, config, context);
+                if (fileUpdate != null) {
+                    updates.add(fileUpdate);
+                }
+            }
+            LOG.info("Read " + count + " commit lines");
         } catch (IOException e) {
             LOG.info(e.getMessage());
-            return updates;
         }
-
-        int displayCounter[] = {0};
-        lines.forEach(line -> {
-            displayCounter[0] += 1;
-            boolean lastLine = displayCounter[0] == lines.size();
-            if (displayCounter[0] % 1000 == 1 || lastLine) {
-                LOG.info("Reading commit line " + displayCounter[0] + "/" + lines.size() +
-                        ": " + StringUtils.abbreviate(line, 64));
-            }
-            FileUpdate fileUpdate = GitHistoryUtils.parseLine(line, config);
-            if (fileUpdate != null) {
-                // parseLine already set the bot flag (testing the original and any transformed
-                // email); no need to recompute it here.
-                updates.add(fileUpdate);
-            }
-        });
 
         return updates;
     }
@@ -407,7 +434,10 @@ public class GitHistoryUtils {
     }
 
     public static FileUpdate parseLine(String line, FileHistoryAnalysisConfig config) {
+        return parseLine(line, config, new ParsingContext());
+    }
 
+    private static FileUpdate parseLine(String line, FileHistoryAnalysisConfig config, ParsingContext context) {
         int index1 = line.indexOf(" ");
         if (index1 < 10) {
             return null;
@@ -420,31 +450,32 @@ public class GitHistoryUtils {
         if (index3 <= 0) {
             return null;
         }
-        String date = line.substring(0, 10).trim();
+        String date = context.shared(line.substring(0, 10).trim());
         if (ignoreCommitByDate(line, date)) {
             return null;
         }
         String rawEmail = line.substring(index1 + 1, index2).trim().toLowerCase();
-        String authorEmail = normalizeEmail(rawEmail, config);
+        String authorEmail = context.normalizedEmails
+                .computeIfAbsent(rawEmail, email -> Optional.ofNullable(normalizeEmail(email, config))).orElse(null);
         if (authorEmail == null) {
             return null;
         }
 
-        // Bot detection on the final (possibly transformed/anonymized) email - computed
-        // once here. getHistoryFromFile previously recomputed this; that is now redundant.
-        boolean bot = isBot(authorEmail, config.getBots());
+        // Bot detection on the final (possibly transformed/anonymized) email.
+        boolean bot = context.bots.computeIfAbsent(authorEmail, email -> isBot(email, config.getBots()));
 
-        String commitId = line.substring(index2 + 1, index3).trim();
-        String path = line.substring(index3 + 1).replaceAll(" .*", "").replaceAll("[&]nbsp[;]", " ").trim();
+        String commitId = context.shared(line.substring(index2 + 1, index3).trim());
+        String path = context.shared(firstField(line.substring(index3 + 1)));
 
         int index4 = line.indexOf(" ", index3 + 1);
 
         String userName = "";
         if (index4 > index3) {
-            userName = line.substring(index4 + 1).replaceAll(" .*", "").replaceAll("[&]nbsp[;]", " ").trim();
+            userName = firstField(line.substring(index4 + 1));
         }
 
-        String[] identity = applyPeopleConfig(authorEmail, userName, config);
+        String[] identity = context.identities.computeIfAbsent(List.of(authorEmail, userName),
+                key -> applyPeopleConfig(key.get(0), key.get(1), config));
         authorEmail = identity[0];
         userName = identity[1];
 
@@ -455,6 +486,11 @@ public class GitHistoryUtils {
         }
 
         return fileUpdate;
+    }
+
+    /** The text up to the first space, with its encoded spaces decoded. */
+    private static String firstField(String text) {
+        return FROM_FIRST_SPACE.matcher(text).replaceAll("").replace("&nbsp;", " ").trim();
     }
 
     /**

@@ -289,4 +289,38 @@ class GitHistoryUtilsTest {
         config.getCoAuthors().setEnabled(false);
         assertTrue(GitHistoryUtils.getCoAuthorsBySha(historyFile, config).isEmpty());
     }
+
+    @Test
+    void historyLinesShareEqualStringsAndResolveLikeSingleLines() throws Exception {
+        File folder = Files.createTempDirectory("sokrates-history").toFile();
+        File file = new File(folder, GitHistoryUtils.GIT_HISTORY_FILE_NAME);
+        List<String> lines = Arrays.asList(
+                "2019-11-09 Alice@github.com 0bc5d0318b3814ebd5b52605668756a8d5598e24 a/B.java Alice&nbsp;A 12 5",
+                "2019-11-09 alice@github.com 0bc5d0318b3814ebd5b52605668756a8d5598e24 a/My&nbsp;C.java Alice&nbsp;A 1 2",
+                "2019-11-08 ignored@github.com 1bc5d0318b3814ebd5b52605668756a8d5598e24 a/B.java Ignored 1 1",
+                "2019-11-07 ci-bot@github.com 2bc5d0318b3814ebd5b52605668756a8d5598e24 a/B.java");
+        Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
+        FileHistoryAnalysisConfig config = new FileHistoryAnalysisConfig();
+        config.setBots(Arrays.asList(".*bot.*"));
+        config.setIgnoreContributors(Arrays.asList("ignored@.*"));
+
+        List<FileUpdate> updates = GitHistoryUtils.getHistoryFromFile(file, config);
+
+        assertEquals(3, updates.size());
+        assertEquals("a/My C.java", updates.get(1).getPath());
+        assertEquals("Alice A", updates.get(1).getUserName());
+        assertEquals(1, updates.get(1).getLinesAdded());
+        assertFalse(updates.get(1).isBot());
+        assertTrue(updates.get(2).isBot());
+        assertSame(updates.get(0).getCommitId(), updates.get(1).getCommitId());
+        assertSame(updates.get(0).getDate(), updates.get(1).getDate());
+        assertSame(updates.get(0).getAuthorEmail(), updates.get(1).getAuthorEmail());
+        assertSame(updates.get(0).getPath(), updates.get(2).getPath());
+        assertSame(updates, GitHistoryUtils.getHistoryFromFile(file, config));
+
+        // After a clear the file is read again, with the configuration of the new analysis.
+        GitHistoryUtils.clearHistoryCache();
+        assertEquals(4, GitHistoryUtils.getHistoryFromFile(file, new FileHistoryAnalysisConfig()).size());
+        GitHistoryUtils.clearHistoryCache();
+    }
 }

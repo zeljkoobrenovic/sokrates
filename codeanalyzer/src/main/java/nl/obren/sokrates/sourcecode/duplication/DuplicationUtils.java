@@ -6,6 +6,7 @@ package nl.obren.sokrates.sourcecode.duplication;
 
 import nl.obren.sokrates.sourcecode.SourceFile;
 
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,19 +46,20 @@ public class DuplicationUtils {
     }
 
     public static int getNumberOfDuplicatedLines(List<DuplicationInstance> duplicationInstances) {
-        Map<String, Integer> lines = new HashMap<>();
+        // A bit per line: overlapping blocks repeat the same lines many times.
+        Map<String, BitSet> linesPerFile = new HashMap<>();
 
         duplicationInstances.forEach(duplicationInstance -> {
             duplicationInstance.getDuplicatedFileBlocks().forEach(block -> {
                 int start = block.getCleanedStartLine();
                 int end = block.getCleanedEndLine();
-                for (int i = start; i <= end; i++) {
-                    lines.put(block.getSourceFile().getRelativePath() + "::" + i, 1);
+                if (end >= start) {
+                    linesPerFile.computeIfAbsent(block.getSourceFile().getRelativePath(), path -> new BitSet()).set(start, end + 1);
                 }
             });
         });
 
-        return lines.size();
+        return linesPerFile.values().stream().mapToInt(BitSet::cardinality).sum();
     }
 
     public static int getTotalNumberOfCleanedLines(List<SourceFile> sourceFiles) {

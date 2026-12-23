@@ -105,6 +105,12 @@ public class DataExporter {
         dependencies.saveTemporalDependencies(analysisResults);
     }
 
+    /** Lets go of the analysis: one exporter serves every repository of a batch, and must not keep the previous one in memory. */
+    public void releaseAnalysis() {
+        this.analysisResults = null;
+        this.codeConfiguration = null;
+    }
+
     public static final String DATA_ZIP_FILE_NAME = "data.zip";
 
     // Collapses the per-repository data/ folder (all JSON + text/*.txt + nested zips) into a single
@@ -460,6 +466,9 @@ public class DataExporter {
                 // ~2 GB String/array limit, so it must never be read into a single String.
                 ZipUtils.fileToZipFile(new File(zipFolder, "git-history.zip"), "git-history.txt", gitHistoryFile);
             }
+        } catch (OutOfMemoryError e) {
+            // Not to be survived with half of the data missing: the analysis failed.
+            throw e;
         } catch (Throwable t) {
             t.printStackTrace();
         }

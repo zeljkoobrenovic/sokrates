@@ -20,6 +20,7 @@ import nl.obren.sokrates.sourcecode.analysis.CodeAnalyzer;
 import nl.obren.sokrates.sourcecode.analysis.CodeAnalyzerSettings;
 import nl.obren.sokrates.sourcecode.analysis.results.CodeAnalysisResults;
 import nl.obren.sokrates.sourcecode.core.CodeConfiguration;
+import nl.obren.sokrates.sourcecode.githistory.GitHistoryUtils;
 import nl.obren.sokrates.sourcecode.lang.LanguageAnalyzerFactory;
 import nl.obren.sokrates.sourcecode.scoping.ScopingConventions;
 import org.apache.commons.cli.*;
@@ -150,6 +151,11 @@ class ReportsCommands {
             dataExporter.zipDataFolder();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            // Nothing of this analysis may stay in memory while the next repository of a batch, or the landscape, is analyzed.
+            dataExporter.releaseAnalysis();
+            GitHistoryUtils.clearHistoryCache();
+            this.codeConfiguration = null;
         }
     }
 

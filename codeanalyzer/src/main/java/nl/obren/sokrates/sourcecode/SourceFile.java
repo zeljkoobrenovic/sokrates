@@ -25,6 +25,8 @@ import java.util.List;
 
 public class SourceFile {
     private static final Log LOG = LogFactory.getLog(SourceFile.class);
+    /** Lines longer than this are reported as long lines. */
+    public static final int LONG_LINE_LENGTH = 120;
 
     @JsonIgnore
     private File file;
@@ -47,6 +49,9 @@ public class SourceFile {
     private List<String> cleanedLines = null;
     @JsonIgnore
     private List<String> cleanedLinesForDuplication = null;
+    // Known once the cleaned lines were released, so that the reports need not clean the file again.
+    @JsonIgnore
+    private long longLinesCount = -1;
 
     public SourceFile() {
     }
@@ -218,6 +223,22 @@ public class SourceFile {
         return cleanedLinesForDuplication;
     }
 
+    /**
+     * Drops the cached cleaned lines, which hold about the whole source text in memory. They are
+     * computed again when asked for, so this never changes a result, only when the work is done.
+     */
+    public void releaseCleanedLines() {
+        if (cleanedLines != null) {
+            longLinesCount = countLinesLongerThan(LONG_LINE_LENGTH);
+            cleanedLines = null;
+        }
+    }
+
+    /** The same for the lines cleaned for the duplication analysis. */
+    public void releaseCleanedLinesForDuplication() {
+        cleanedLinesForDuplication = null;
+    }
+
     @JsonIgnore
     public void setLinesOfCodeFromContent() {
         linesOfCode = getCleanedLines().size();
@@ -257,6 +278,10 @@ public class SourceFile {
 
     @JsonIgnore
     public long getLongLinesCount(int threshold) {
+        return threshold == LONG_LINE_LENGTH && longLinesCount >= 0 ? longLinesCount : countLinesLongerThan(threshold);
+    }
+
+    private long countLinesLongerThan(int threshold) {
         return getCleanedLines().stream().filter(l -> l.length() > threshold).count();
     }
 

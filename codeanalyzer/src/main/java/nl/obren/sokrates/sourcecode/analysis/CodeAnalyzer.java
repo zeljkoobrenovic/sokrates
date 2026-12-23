@@ -10,14 +10,24 @@ import nl.obren.sokrates.common.utils.ProgressFeedback;
 import nl.obren.sokrates.sourcecode.analysis.files.*;
 import nl.obren.sokrates.sourcecode.analysis.results.CodeAnalysisResults;
 import nl.obren.sokrates.sourcecode.analysis.scores.MaintainabilityScoresAnalyzer;
+import nl.obren.sokrates.sourcecode.SourceFile;
+import nl.obren.sokrates.sourcecode.analysis.results.UnitsAnalysisResults;
+import nl.obren.sokrates.sourcecode.aspects.NamedSourceCodeAspect;
 import nl.obren.sokrates.sourcecode.core.CodeConfiguration;
+import nl.obren.sokrates.sourcecode.githistory.GitHistoryUtils;
+import nl.obren.sokrates.sourcecode.units.UnitInfo;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
 import java.io.File;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
 
 public class CodeAnalyzer {
     private static final Log LOG = LogFactory.getLog(CodeAnalyzer.class);
@@ -44,6 +54,7 @@ public class CodeAnalyzer {
 
     public CodeAnalysisResults analyze(ProgressFeedback progressFeedback) {
         ProcessingStopwatch.start("analysis");
+        GitHistoryUtils.clearHistoryCache();
 
         this.progressFeedback = progressFeedback;
         results = new CodeAnalysisResults();
@@ -70,6 +81,8 @@ public class CodeAnalyzer {
         if (shouldAnalyzeConcerns()) {
             timed("analysis/features of interest", () -> new ConcernsAnalyzer(results, progressFeedback).analyze());
         }
+        // The steps above were the last ones reading them (the metadata rules of components and features).
+        forEachFile(SourceFile::releaseCleanedLines);
         if (shouldAnalyzeFileSize()) {
             timed("analysis/file size", () -> new FileSizeAnalyzer(results).analyze());
         }
@@ -83,6 +96,7 @@ public class CodeAnalyzer {
         if (shouldAnalyzeDuplication()) {
             timed("analysis/duplication", () -> new DuplicationAnalyzer(results).analyze(progressFeedback));
         }
+        releaseDuplicationInput();
         timed("analysis/maintainability scores", () -> new MaintainabilityScoresAnalyzer(results).analyze());
         if (shouldAnalyzeControls()) {
             timed("analysis/controls", () -> new ControlsAnalyzer(results, progressFeedback).analyze());
@@ -102,6 +116,34 @@ public class CodeAnalyzer {
         ProcessingStopwatch.end(step);
     }
 
+
+    private void forEachFile(Consumer<SourceFile> action) {
+        for (NamedSourceCodeAspect scope : Arrays.asList(codeConfiguration.getMain(), codeConfiguration.getTest(),
+                codeConfiguration.getGenerated(), codeConfiguration.getBuildAndDeployment(), codeConfiguration.getOther())) {
+            if (scope != null && scope.getSourceFiles() != null) {
+                scope.getSourceFiles().forEach(action);
+            }
+        }
+    }
+
+    /**
+     * Drops the texts only the duplication analysis needed: the lines cleaned for it and the units'
+     * bodies, together about twice the main code. The units in the top lists keep their body, which
+     * the source viewer shows.
+     */
+    private void releaseDuplicationInput() {
+        forEachFile(SourceFile::releaseCleanedLinesForDuplication);
+        UnitsAnalysisResults units = results.getUnitsAnalysisResults();
+        Set<UnitInfo> shown = Collections.newSetFromMap(new IdentityHashMap<>());
+        shown.addAll(units.getLongestUnits());
+        shown.addAll(units.getMostComplexUnits());
+        units.getAllUnits().forEach(unit -> {
+            unit.setCleanedBody(null);
+            if (!shown.contains(unit)) {
+                unit.setBody("");
+            }
+        });
+    }
 
     private boolean shouldAnalyzeConcerns() {
         return codeAnalyzerSettings.isAnalyzeConcerns() || codeAnalyzerSettings.isCreateMetricsList() || codeAnalyzerSettings.isAnalyzeControls();

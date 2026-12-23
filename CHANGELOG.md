@@ -3,6 +3,24 @@
 User-visible behaviour changes, newest first. `:latest` of the Docker image and the `master` branch carry
 everything listed under the most recent date.
 
+## 2026-12-23
+
+### Analyses need much less memory
+
+A repository's analysis keeps far less in memory, so big repositories fit in a smaller heap. On apache/kafka the
+memory in use while the data is saved dropped from about 375 MB to 92 MB, and a 250 MB heap is now enough where
+350 MB was too little before. Released as soon as no later step needs them: the cleaned source lines, the lines
+cleaned for the duplication analysis and the unit bodies (except those of the units in the top lists). The git
+history is read once and shared by the analysis, the Commit Explorer and the AI Cost Estimator, instead of parsed up
+to three times. In a batch (`analyzeLandscape -urls`, `analyzeGitHubOrg`, `analyzeGitLabGroup`) the previous
+repository's results no longer stay in memory while the next one is analyzed. The reports and the data are unchanged.
+
+### A repository that runs out of memory no longer stops the batch
+
+In `analyzeLandscape -url/-urls`, `analyzeGitHubOrg` and `analyzeGitLabGroup` such a repository is logged, listed as
+failed at the end, and the run continues with the next one; its analysis from an earlier run is kept. Running out of
+memory while the JSON data is saved now fails the analysis too; before, an incomplete `data.zip` was stored.
+
 ## 2026-12-19
 
 ### `-ai opencode`

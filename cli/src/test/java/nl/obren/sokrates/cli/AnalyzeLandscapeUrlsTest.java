@@ -54,6 +54,31 @@ class AnalyzeLandscapeUrlsTest {
     }
 
     @Test
+    void aRepositoryThatRunsOutOfMemoryIsSkippedAndItsEarlierAnalysisKept(@TempDir Path tmp) throws Exception {
+        String alpha = bareRepoWithHistory(tmp, "alpha", "ada@example.com").toURI().toString();
+        String beta = bareRepoWithHistory(tmp, "beta", "bob@example.com").toURI().toString();
+        File root = tmp.resolve("landscape").toFile();
+        new CommandLineInterface().run(new String[]{"analyzeLandscape", "-analysisRoot", root.getPath(), "-url", alpha, "-dataOnly"});
+        byte[] earlier = FileUtils.readFileToByteArray(new File(root, "alpha/reports/data/data.zip"));
+
+        CommandLineInterface outOfMemoryForAlpha = new CommandLineInterface() {
+            @Override
+            File analyze(org.apache.commons.cli.CommandLine cmd, File folder, boolean skipGitHistory, String repoUrl, File keptFolder,
+                         nl.obren.sokrates.cli.git.CodeHostRepo listed) throws java.io.IOException {
+                if (repoUrl.equals(alpha)) {
+                    throw new OutOfMemoryError("Java heap space");
+                }
+                return super.analyze(cmd, folder, skipGitHistory, repoUrl, keptFolder, listed);
+            }
+        };
+        outOfMemoryForAlpha.run(new String[]{"analyzeLandscape", "-analysisRoot", root.getPath(), "-url", alpha, "-url", beta, "-dataOnly"});
+
+        assertArrayEquals(earlier, FileUtils.readFileToByteArray(new File(root, "alpha/reports/data/data.zip")), "the earlier analysis stays");
+        assertTrue(new File(root, "beta/reports/data/data.zip").exists(), "the next repository is analyzed");
+        assertTrue(new File(root, "_sokrates_landscape/data/data.zip").exists(), "the landscape is still built");
+    }
+
+    @Test
     void dataOnlyKeepsJustTheDataZips(@TempDir Path tmp) throws Exception {
         File alphaRemote = bareRepoWithHistory(tmp, "alpha", "ada@example.com");
         File betaRemote = bareRepoWithHistory(tmp, "beta", "bob@example.com");

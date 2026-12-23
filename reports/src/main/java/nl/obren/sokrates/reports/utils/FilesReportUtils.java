@@ -43,7 +43,7 @@ public class FilesReportUtils {
                 table.append("<td style='text-align: center; color: lightgrey'>-</td>\n");
             }
             if (showLineLength) {
-                table.append("<td style='text-align: center'>" + sourceFile.getLongLinesCount(120) + "</td>\n");
+                table.append("<td style='text-align: center'>" + sourceFile.getLongLinesCount(SourceFile.LONG_LINE_LENGTH) + "</td>\n");
             }
             if (showAge) {
                 table.append(historyCells(sourceFile.getFileModificationHistory(), showChurn));
