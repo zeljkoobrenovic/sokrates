@@ -26,12 +26,14 @@ The step `saving report/index` took a large part of the analysis time in reposit
 contributors or many file types, because of the "Per Language" charts of the Activity tab. On elastic/elasticsearch it
 went from 22.8 to 2.6 seconds, on apache/kafka from 2.5 to 0.6. The page is the same as before, byte for byte.
 
-### Smaller report pages: each language icon is stored once
+### Smaller report pages
 
-The HTML reports repeated the image of a language icon at every place it is shown, more than a thousand times in the
-index of a big repository. Now every page holds each icon once. On apache/kafka `index.html` went from 48 to 37 MB,
-the file reports (size, age, churn, complexity) became 2 to 5 times smaller. The pages look the same and still open
-without a web server. In the HTML an icon is now a `span` with the class `sk-lang-icon` instead of an `img`.
+The HTML reports repeated the image of a language icon at every place it is shown, and the complete styling at every
+cell and bar of the activity charts. Now every page holds each icon and each chart style once. On apache/kafka
+`index.html` went from 48 to 21 MB, `Commits.html` from 12.5 to 7.9 MB, and the file reports (size, age, churn,
+complexity) became 2 to 5 times smaller. The pages look the same and still open without a web server. In the HTML an
+icon is now a `span` with the class `sk-lang-icon` instead of an `img`, and the chart cells and bars have classes
+(`sk-slot…`, `sk-bar…`, `sk-ext…`) instead of inline styles.
 
 ### Extracting the git history uses several threads
 

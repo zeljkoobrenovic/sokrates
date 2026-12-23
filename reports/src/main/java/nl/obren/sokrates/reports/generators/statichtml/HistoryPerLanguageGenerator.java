@@ -1,6 +1,7 @@
 package nl.obren.sokrates.reports.generators.statichtml;
 
 import nl.obren.sokrates.common.utils.FormattingUtils;
+import nl.obren.sokrates.reports.core.ReportChartStyles;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.DataImageUtils;
 import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
@@ -299,48 +300,38 @@ public class HistoryPerLanguageGenerator {
             return;
         }
         Integer value = getCommitsCount(name, slot);
-        boolean recent = isRecent(slot);
+        report.addHtmlContent("<td class='sk-ext'>");
         if (value != null) {
             int height = 1 + (int) (64.0 * value.intValue() / max);
-            report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: bottom");
-            report.addContentInDiv("" + value.intValue(),
-                    "margin: auto; color: grey; font-size: 60%");
-            report.addContentInDivWithTooltip("", HtmlEscapeUtils.escape(name) + " " + slot + ": " + value.intValue(),
-                    "margin: auto; width: 32px; " +
-                            "background-color: " + getBackgroundColor() + "; " +
-                            "opacity: " + (recent ? "1.0" : "0.5") + "; " +
-                            "height:" + height + "px");
-            report.endTableCell();
+            report.addHtmlContent("<div class='sk-ext-value'>" + value.intValue() + "</div>");
+            report.addHtmlContent("<div class='sk-ext-bar " + (mode == Mode.COMMITS ? "sk-ext-commits" : "sk-ext-contributors")
+                    + (isRecent(slot) ? "" : " sk-ext-old") + "'" + ReportChartStyles.barHeight(height)
+                    + " title='" + HtmlEscapeUtils.escape(name) + " " + slot + ": " + value.intValue() + "'></div>");
         } else {
-            report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: bottom");
-            report.addContentInDivWithTooltip("", "",
-                    "margin: auto; width: 32px; background-color: lightgrey; height: 1px");
-            report.endTableCell();
+            report.addHtmlContent(EMPTY_BAR);
         }
+        report.endTableCell();
     }
 
     // The churn cell is a diverging bar like the per-year/per-month churn charts: additions grow UP
     // (green) from a centred zero baseline with the +added count above the bar, deletions grow DOWN
     // (red) below it with the -deleted count under. Both sides share one scale (the largest
     // single-side value) so equal magnitudes draw equal lengths.
-    private static final String CHURN_ADDED_COLOR = "#2e7d32";
-    private static final String CHURN_DELETED_COLOR = "#c62828";
     // Kept small: the per-extension chart has many rows, so a tall fixed cell (a full bar height on
     // each side of the centred baseline) would leave large empty gaps between rows. 20px per side plus
-    // a compact label keeps the diverging bars readable without bloating the table.
+    // a compact label (.sk-ext-up, .sk-ext-down, .sk-ext-label) keeps the diverging bars readable without bloating the table.
     private static final int CHURN_HALF_HEIGHT = 20;
-    private static final int CHURN_LABEL_HEIGHT = 10;
+    // The thin grey line of a slot without changes.
+    private static final String EMPTY_BAR = "<div class='sk-ext-bar'></div>";
 
     private void addChurnCell(String name, String slot) {
         CellValues cell = getCell(name, slot);
+        report.addHtmlContent("<td class='sk-ext-mid'>");
         if (cell == null) {
-            report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: middle");
-            report.addContentInDivWithTooltip("", "",
-                    "margin: auto; width: 32px; background-color: lightgrey; height: 1px");
+            report.addHtmlContent(EMPTY_BAR);
             report.endTableCell();
             return;
         }
-        boolean recent = isRecent(slot);
         int added = cell.linesAdded;
         int deleted = cell.linesDeleted;
         int heightAdded = added > 0 ? 1 + (int) ((CHURN_HALF_HEIGHT - 1) * added / (double) max) : 0;
@@ -348,27 +339,18 @@ public class HistoryPerLanguageGenerator {
         String title = HtmlEscapeUtils.escape(name) + " " + slot + ": +" + added + " / -" + deleted + " lines";
         String addedLabel = added > 0 ? "+" + FormattingUtils.getSmallTextForNumber(added) : "&nbsp;";
         String deletedLabel = deleted > 0 ? "-" + FormattingUtils.getSmallTextForNumber(deleted) : "&nbsp;";
-        String opacity = recent ? "1.0" : "0.5";
+        String old = isRecent(slot) ? "" : " sk-ext-old";
 
-        report.startTableCell("border: none; padding: 1px; text-align: center; vertical-align: middle");
-        report.addHtmlContent("<div title='" + title + "' style='height: " + (CHURN_HALF_HEIGHT + CHURN_LABEL_HEIGHT)
-                + "px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center'>");
-        report.addHtmlContent("<div style='height: " + CHURN_LABEL_HEIGHT + "px; font-size: 70%; line-height: " + CHURN_LABEL_HEIGHT
-                + "px; white-space: nowrap; color: " + CHURN_ADDED_COLOR + "'>" + addedLabel + "</div>");
-        report.addHtmlContent("<div style='width: 100%; background-color: " + CHURN_ADDED_COLOR + "; opacity: " + opacity + "; height: " + heightAdded + "px'></div>");
+        report.addHtmlContent("<div title='" + title + "' class='sk-ext-up'>");
+        report.addHtmlContent("<div class='sk-ext-label'>" + addedLabel + "</div>");
+        report.addHtmlContent("<div class='sk-bar sk-bar-added" + old + "'" + ReportChartStyles.barHeight(heightAdded) + "></div>");
         report.addHtmlContent("</div>");
-        report.addHtmlContent("<div style='width: 100%; height: 1px; background-color: #999999'></div>");
-        report.addHtmlContent("<div title='" + title + "' style='height: " + (CHURN_HALF_HEIGHT + CHURN_LABEL_HEIGHT)
-                + "px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center'>");
-        report.addHtmlContent("<div style='width: 100%; background-color: " + CHURN_DELETED_COLOR + "; opacity: " + opacity + "; height: " + heightDeleted + "px'></div>");
-        report.addHtmlContent("<div style='height: " + CHURN_LABEL_HEIGHT + "px; font-size: 70%; line-height: " + CHURN_LABEL_HEIGHT
-                + "px; white-space: nowrap; color: " + CHURN_DELETED_COLOR + "'>" + deletedLabel + "</div>");
+        report.addHtmlContent("<div class='sk-bar sk-bar-base'></div>");
+        report.addHtmlContent("<div title='" + title + "' class='sk-ext-down'>");
+        report.addHtmlContent("<div class='sk-bar sk-bar-deleted" + old + "'" + ReportChartStyles.barHeight(heightDeleted) + "></div>");
+        report.addHtmlContent("<div class='sk-ext-label'>" + deletedLabel + "</div>");
         report.addHtmlContent("</div>");
         report.endTableCell();
-    }
-
-    private String getBackgroundColor() {
-        return mode == Mode.COMMITS ? "var(--sk-text, #343434)" : "skyblue";
     }
 
     private Integer getCommitsCount(String name, String slot) {

@@ -5,8 +5,8 @@
 package nl.obren.sokrates.reports.generators.statichtml;
 
 import nl.obren.sokrates.common.renderingutils.ReportTheme;
-import nl.obren.sokrates.common.renderingutils.charts.Palette;
 import nl.obren.sokrates.common.utils.FormattingUtils;
+import nl.obren.sokrates.reports.core.ReportChartStyles;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import nl.obren.sokrates.reports.utils.HtmlTemplateUtils;
@@ -300,13 +300,13 @@ public class ContributorsReportUtils {
         // churn data at all (older history files have none).
         int maxChurn = maxOf(slots, c -> Math.max(c.getLinesAdded(), c.getLinesDeleted()), 0);
 
-        report.startDiv("overflow-y: auto; font-size: 90%");
+        report.startDiv("overflow-y: auto; font-size: 90%; --sk-chart-padding: " + padding + "px");
         report.startTable();
 
         // Leading summary column headers ("30 days", …) above the window totals each metric row
         // prepends (summary.columns of them). Only when a summary is supplied.
         if (summary != null) {
-            addTimeSlotLabelsRow(report, slots, padding, summary, true);
+            addTimeSlotLabelsRow(report, slots, summary, true);
         }
         if (maxChurn > 0) {
             addChurnRow(report, slots, maxChurn, showTimeSlot, padding, fade, summary);
@@ -316,27 +316,27 @@ public class ContributorsReportUtils {
         // centred summary cells; without them (e.g. the Commits report charts) keep the icons at the
         // bottom so they sit on the baseline the bars grow from.
         String iconVAlign = summary != null ? "middle" : "bottom";
-        String cellStyle = barCellStyle(showTimeSlot, padding);
+        String cellAttributes = cellAttributes(showTimeSlot, "sk-slot", "bottom", padding);
 
-        addBarRow(report, slots, cellStyle, showTimeSlot, "change", "number of files changed per commit", SummaryMetric.FILE_UPDATES, iconVAlign, fade, summary,
+        addBarRow(report, slots, cellAttributes, showTimeSlot, "change", "number of files changed per commit", SummaryMetric.FILE_UPDATES, iconVAlign, fade, summary,
                 "sk-activity-files-per-commit",
                 ContributionTimeSlot::getFileUpdatesCount, (timeSlot, count) -> addFileUpdatesBars(report, timeSlot, count, maxFileUpdatesCount));
-        addBarRow(report, slots, cellStyle, showTimeSlot, "commits", "number of commits", SummaryMetric.COMMITS, iconVAlign, fade, summary,
+        addBarRow(report, slots, cellAttributes, showTimeSlot, "commits", "number of commits", SummaryMetric.COMMITS, iconVAlign, fade, summary,
                 null,
-                ContributionTimeSlot::getCommitsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "darkgrey", count, maxCommits));
+                ContributionTimeSlot::getCommitsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "sk-bar-commits", count, maxCommits));
         if (hasAiCommits) {
             // Same scale as the commits row above, so the bar reads as the AI share of commits.
-            addBarRow(report, slots, cellStyle, showTimeSlot, "bot", "number of commits with an AI coding agent co-author (from commit trailers such as Co-authored-by)", SummaryMetric.AI_COMMITS, iconVAlign, fade, summary,
+            addBarRow(report, slots, cellAttributes, showTimeSlot, "bot", "number of commits with an AI coding agent co-author (from commit trailers such as Co-authored-by)", SummaryMetric.AI_COMMITS, iconVAlign, fade, summary,
                     "sk-activity-ai",
-                    ContributionTimeSlot::getAiCoAuthoredCommitsCount, (timeSlot, count) -> addBar(report, aiCommitsTitle(timeSlot, count), "#b39ddb", count, maxCommits));
+                    ContributionTimeSlot::getAiCoAuthoredCommitsCount, (timeSlot, count) -> addBar(report, aiCommitsTitle(timeSlot, count), "sk-bar-ai", count, maxCommits));
         }
         if (showContributors) {
-            addBarRow(report, slots, cellStyle, showTimeSlot, "contributors", "number of contributors", SummaryMetric.CONTRIBUTORS, iconVAlign, fade, summary,
+            addBarRow(report, slots, cellAttributes, showTimeSlot, "contributors", "number of contributors", SummaryMetric.CONTRIBUTORS, iconVAlign, fade, summary,
                     null,
-                    ContributionTimeSlot::getContributorsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "skyblue", count, maxContributors));
+                    ContributionTimeSlot::getContributorsCount, (timeSlot, count) -> addBar(report, timeSlot.getTimeSlot() + ": " + count, "sk-bar-contributors", count, maxContributors));
         }
         if (showTimeSlot) {
-            addTimeSlotLabelsRow(report, slots, padding, summary, false);
+            addTimeSlotLabelsRow(report, slots, summary, false);
         }
 
         report.endTable();
@@ -347,10 +347,11 @@ public class ContributorsReportUtils {
         return slots.stream().mapToInt(value).max().orElse(orElse);
     }
 
-    private static String barCellStyle(boolean showTimeSlot, int padding) {
+    // With the time axis (every chart of the reports) a class of ReportChartStyles, without it the inline style.
+    private static String cellAttributes(boolean showTimeSlot, String cellClass, String vAlign, int padding) {
         return showTimeSlot
-                ? "border: none; padding: " + padding + "px; width: 10px; text-align: center; vertical-align: bottom; font-size: 80%"
-                : "border: none; padding: " + padding + "px; vertical-align: bottom; font-size: 80%";
+                ? "class='" + cellClass + "'"
+                : "style='border: none; padding: " + padding + "px; vertical-align: " + vAlign + "; font-size: 80%'";
     }
 
     /**
@@ -359,7 +360,7 @@ public class ContributorsReportUtils {
      * a null slot (a gap in the history) gets a thin grey line. {@code rowClass} (nullable) is added
      * to the {@code <tr>} so the row can be hidden by default and revealed by a checkbox.
      */
-    private static void addBarRow(RichTextReport report, List<ContributionTimeSlot> slots, String cellStyle, boolean showTimeSlot,
+    private static void addBarRow(RichTextReport report, List<ContributionTimeSlot> slots, String cellAttributes, boolean showTimeSlot,
                                   String icon, String description, SummaryMetric metric, String iconVAlign, boolean fade, ActivitySummary summary,
                                   String rowClass,
                                   ToIntFunction<ContributionTimeSlot> value, ObjIntConsumer<ContributionTimeSlot> bars) {
@@ -371,17 +372,17 @@ public class ContributorsReportUtils {
         addMetricIconCell(report, icon, iconVAlign, fade, description, summary, metric);
         addSummaryCell(report, summary, metric, fade);
         for (ContributionTimeSlot timeSlot : slots) {
-            report.startTableCell(cellStyle);
+            report.addHtmlContent("<td " + cellAttributes + ">");
             if (timeSlot != null) {
                 int count = value.applyAsInt(timeSlot);
                 if (showTimeSlot) {
-                    report.addParagraph(FormattingUtils.getSmallTextForNumber(count) + "", "margin: 0px; font-size: 90%" + (count == 0 ? "; color: #d0d0d0" : ""));
+                    report.addHtmlContent((count == 0 ? "<p class='sk-zero'>" : "<p>") + FormattingUtils.getSmallTextForNumber(count) + "</p>");
                 } else {
                     report.addParagraph("&nbsp;", "margin: 0px; font-size: 90%");
                 }
                 bars.accept(timeSlot, count);
             } else {
-                report.addHtmlContent("<div style='width: 100%; background-color: #d0d0d0; height:1px'></div>");
+                report.addHtmlContent("<div class='sk-bar sk-bar-gap'></div>");
             }
             report.endTableCell();
         }
@@ -389,18 +390,18 @@ public class ContributorsReportUtils {
     }
 
     /** A bar of {@code count} out of {@code max} (1 to 65 px high). */
-    private static void addBar(RichTextReport report, String title, String color, int count, int max) {
+    private static void addBar(RichTextReport report, String title, String barClass, int count, int max) {
         int height = 1 + (int) (64.0 * count / max);
-        report.addHtmlContent("<div title='" + title + "' style='width: 100%; background-color: " + color + "; height:" + height + "px'></div>");
+        report.addHtmlContent("<div title='" + title + "' class='sk-bar " + barClass + "'" + ReportChartStyles.barHeight(height) + "></div>");
     }
 
     /** The file-updates bar is stacked: one segment per risk band of the files-per-commit distribution, in the risk palette. */
     private static void addFileUpdatesBars(RichTextReport report, ContributionTimeSlot timeSlot, int count, int maxFileUpdatesCount) {
         RiskDistributionStats stats = timeSlot.getFileUpdatesCountStats();
         String title = timeSlot.getTimeSlot() + ": " + count + "\n\n" + stats.getDescription();
-        Palette palette = Palette.getRiskPaletteCss();
+        int band = 1;
         for (int bandValue : new int[]{stats.getVeryHighRiskValue(), stats.getHighRiskValue(), stats.getMediumRiskValue(), stats.getLowRiskValue(), stats.getNegligibleRiskValue()}) {
-            addBar(report, title, palette.nextColor(), bandValue, maxFileUpdatesCount);
+            addBar(report, title, ReportChartStyles.RISK_BAR_CLASS_PREFIX + band++, bandValue, maxFileUpdatesCount);
         }
     }
 
@@ -414,21 +415,20 @@ public class ContributorsReportUtils {
      * bottom of their cells) or as the footer row under the bars (labels at the top, blank cells
      * under the summary columns keep them aligned). Slots without activity are greyed.
      */
-    private static void addTimeSlotLabelsRow(RichTextReport report, List<ContributionTimeSlot> slots, int padding, ActivitySummary summary, boolean header) {
+    private static void addTimeSlotLabelsRow(RichTextReport report, List<ContributionTimeSlot> slots, ActivitySummary summary, boolean header) {
         report.startTableRow();
         report.addTableCell("", header ? "border: none;" : "border: none; ");
         if (summary != null) {
             addSummaryColumnCells(report, summary, header);
         }
-        String style = "border: none; padding: " + padding + "px; " + (header ? "padding-bottom: 0; " : "")
-                + "width: 10px; text-align: center; vertical-align: " + (header ? "bottom" : "top") + "; font-size: 80%";
+        String cellClass = header ? "sk-slot sk-slot-head" : "sk-slot-top";
         for (ContributionTimeSlot timeSlot : slots) {
             if (timeSlot == null) {
                 continue;
             }
             String slotString = timeSlot.getTimeSlot().replaceAll("\\-", "<br>");
             boolean active = timeSlot.getCommitsCount() > 0 || timeSlot.getContributorsCount() > 0;
-            report.addTableCell(slotString + "", style + (active ? "" : "; color: #c0c0c0"));
+            report.addHtmlContent("<td class='" + cellClass + (active ? "" : " sk-slot-off") + "'>" + slotString + "</td>");
         }
         report.endTableRow();
     }
@@ -460,18 +460,13 @@ public class ContributorsReportUtils {
         report.startTableRow();
         addMetricIconCell(report, "lines_churn", "middle", fade, "line churn", summary, SummaryMetric.CHURN);
         addSummaryCell(report, summary, SummaryMetric.CHURN, fade);
-        String style;
-        if (showTimeSlot) {
-            style = "border: none; padding: " + padding + "px; width: 10px; text-align: center; vertical-align: middle; font-size: 80%";
-        } else {
-            style = "border: none; padding: " + padding + "px; vertical-align: middle; font-size: 80%";
-        }
+        String cellAttributes = cellAttributes(showTimeSlot, "sk-slot-mid", "middle", padding);
         for (ContributionTimeSlot timeSlot : contributorsPerTimeSlot) {
-            report.startTableCell(style);
+            report.addHtmlContent("<td " + cellAttributes + ">");
             if (timeSlot != null) {
                 addChurnCell(report, timeSlot, maxChurn, showTimeSlot);
             } else {
-                report.addHtmlContent("<div style='width: 100%; height: 1px; background-color: #999999'></div>");
+                report.addHtmlContent("<div class='sk-bar sk-bar-base'></div>");
             }
             report.endTableCell();
         }
@@ -493,30 +488,28 @@ public class ContributorsReportUtils {
         // Label strip height is reserved even when empty so the zero baseline stays put across
         // slots (otherwise short/empty bars let the two halves collapse together and the line
         // appears to vanish).
-        int labelHeight = showTimeSlot ? 12 : 0;
+        String heightStyle = showTimeSlot ? "" : " style='height: " + CHURN_HALF_HEIGHT + "px'";
 
         // Top half: a fixed-height, bottom-anchored column holding [label][bar] so the +added
         // count sits just above its bar and the bar's foot always rests on the baseline below.
-        addChurnHalf(report, title, labelHeight, "flex-end", true, showTimeSlot, "#2e7d32", addedLabel, heightAdded);
+        addChurnHalf(report, title, heightStyle, true, showTimeSlot, addedLabel, heightAdded);
         // Zero baseline — a single shared horizontal line at the centre of the cell.
-        report.addHtmlContent("<div style='width: 100%; height: 1px; background-color: #999999'></div>");
+        report.addHtmlContent("<div class='sk-bar sk-bar-base'></div>");
         // Bottom half: a fixed-height, top-anchored column holding [bar][label] so the bar's head
         // always touches the baseline above and the -deleted count sits just under it.
-        addChurnHalf(report, title, labelHeight, "flex-start", false, showTimeSlot, "#c62828", deletedLabel, heightDeleted);
+        addChurnHalf(report, title, heightStyle, false, showTimeSlot, deletedLabel, heightDeleted);
     }
 
     /** One half of the diverging churn bar: a fixed-height flex column with the bar and, when labels are shown, its count label above or below it. */
-    private static void addChurnHalf(RichTextReport report, String title, int labelHeight, String justify, boolean labelAboveBar, boolean showLabel,
-                                     String color, String label, int barHeight) {
-        report.addHtmlContent("<div title='" + title + "' style='height: " + (CHURN_HALF_HEIGHT + labelHeight)
-                + "px; display: flex; flex-direction: column; justify-content: " + justify + "; align-items: center'>");
-        String labelHtml = "<div class='" + (labelAboveBar ? "sk-added" : "sk-deleted") + "' style='height: " + labelHeight
-                + "px; font-size: 70%; line-height: " + labelHeight + "px'>" + label + "</div>";
-        if (showLabel && labelAboveBar) {
+    private static void addChurnHalf(RichTextReport report, String title, String heightStyle, boolean added, boolean showLabel,
+                                     String label, int barHeight) {
+        report.addHtmlContent("<div title='" + title + "' class='" + (added ? "sk-churn-up" : "sk-churn-down") + "'" + heightStyle + ">");
+        String labelHtml = "<div class='" + (added ? "sk-added" : "sk-deleted") + "'>" + label + "</div>";
+        if (showLabel && added) {
             report.addHtmlContent(labelHtml);
         }
-        report.addHtmlContent("<div style='width: 100%; background-color: " + color + "; height:" + barHeight + "px'></div>");
-        if (showLabel && !labelAboveBar) {
+        report.addHtmlContent("<div class='sk-bar " + (added ? "sk-bar-added" : "sk-bar-deleted") + "'" + ReportChartStyles.barHeight(barHeight) + "></div>");
+        if (showLabel && !added) {
             report.addHtmlContent(labelHtml);
         }
         report.addHtmlContent("</div>");
