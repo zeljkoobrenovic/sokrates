@@ -1,0 +1,25 @@
+cli/src/main/java/nl/obren/sokrates/cli/LandscapeCommands.java
+  s_670efcb3c5a4d2::t_ade63b29d44b7a 217,241-244
+  s_670efcb3c5a4d2::t_88898e9904da0f 245-246
+cli/src/main/java/nl/obren/sokrates/cli/RepositoryProcess.java
+  s_670efcb3c5a4d2::t_ade63b29d44b7a 12,137-139,141-142,155-156,160
+cli/src/test/java/nl/obren/sokrates/cli/AnalyzeGitHubOrgCommandTest.java
+  s_670efcb3c5a4d2::t_ade63b29d44b7a 237-259
+  s_670efcb3c5a4d2::t_ef8f1d935575e4 236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1fc2498991232c935561ab410e1ceb0e628a0aee",
+  "prompts": {},
+  "sessions": {
+    "s_670efcb3c5a4d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b788c33-b7ad-4776-b596-cdf3d9c17d5a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "zeljkoobrenovic <zeljkoobrenovic@yahoo.com>"
+    }
+  }
+}
