@@ -56,6 +56,19 @@ class ReportChartStylesTest {
     }
 
     @Test
+    void theFilesPerCommitBarHasItsHoverTextOnce() {
+        RichTextReport report = new RichTextReport("", "");
+        ContributionTimeSlot slot = new ContributionTimeSlot("2026", Thresholds.defaultCommitFilesCountThresholds());
+        slot.setCommitsCount(4);
+        ContributorsReportUtils.addContributorsPerTimeSlot(report, new ArrayList<>(List.of(slot)), 20, true, true, 8, false);
+
+        String html = report.getRichTextFragments().stream().map(RichTextFragment::getFragment).collect(Collectors.joining());
+        String title = "title='2026: " + slot.getFileUpdatesCount() + "\n\n" + slot.getFileUpdatesCountStats().getDescription() + "'";
+        assertEquals(2, html.split(Pattern.quote(title), -1).length, "one hover text");
+        assertTrue(html.contains("<div " + title + "><div class='sk-bar sk-bar-risk1'></div><div class='sk-bar sk-bar-risk2'></div>"), html);
+    }
+
+    @Test
     void aBarOfOnePixelNeedsNoInlineHeight() {
         assertEquals("", ReportChartStyles.barHeight(1));
         assertEquals(" style='height:0px'", ReportChartStyles.barHeight(0));

@@ -389,20 +389,23 @@ public class ContributorsReportUtils {
         report.endTableRow();
     }
 
-    /** A bar of {@code count} out of {@code max} (1 to 65 px high). */
+    /** A bar of {@code count} out of {@code max} (1 to 65 px high); {@code title} is null when an element around it has the hover text. */
     private static void addBar(RichTextReport report, String title, String barClass, int count, int max) {
         int height = 1 + (int) (64.0 * count / max);
-        report.addHtmlContent("<div title='" + title + "' class='sk-bar " + barClass + "'" + ReportChartStyles.barHeight(height) + "></div>");
+        String titleAttribute = title != null ? "title='" + title + "' " : "";
+        report.addHtmlContent("<div " + titleAttribute + "class='sk-bar " + barClass + "'" + ReportChartStyles.barHeight(height) + "></div>");
     }
 
-    /** The file-updates bar is stacked: one segment per risk band of the files-per-commit distribution, in the risk palette. */
+    /** The file-updates bar is stacked: one segment per risk band of the files-per-commit distribution, in the risk palette. The long hover text is once around them. */
     private static void addFileUpdatesBars(RichTextReport report, ContributionTimeSlot timeSlot, int count, int maxFileUpdatesCount) {
         RiskDistributionStats stats = timeSlot.getFileUpdatesCountStats();
         String title = timeSlot.getTimeSlot() + ": " + count + "\n\n" + stats.getDescription();
+        report.addHtmlContent("<div title='" + title + "'>");
         int band = 1;
         for (int bandValue : new int[]{stats.getVeryHighRiskValue(), stats.getHighRiskValue(), stats.getMediumRiskValue(), stats.getLowRiskValue(), stats.getNegligibleRiskValue()}) {
-            addBar(report, title, ReportChartStyles.RISK_BAR_CLASS_PREFIX + band++, bandValue, maxFileUpdatesCount);
+            addBar(report, null, ReportChartStyles.RISK_BAR_CLASS_PREFIX + band++, bandValue, maxFileUpdatesCount);
         }
+        report.addHtmlContent("</div>");
     }
 
     private static String aiCommitsTitle(ContributionTimeSlot timeSlot, int count) {
