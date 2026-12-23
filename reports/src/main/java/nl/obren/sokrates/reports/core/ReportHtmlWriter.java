@@ -1,11 +1,13 @@
 package nl.obren.sokrates.reports.core;
 
+import nl.obren.sokrates.reports.utils.DataImageUtils;
 import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.PrintWriter;
 import java.util.*;
+import java.util.stream.Collectors;
 import static nl.obren.sokrates.reports.landscape.statichtml.LandscapeReportGenerator.*;
 
 /** Writes one RichTextReport as an HTML page (header, minimized body, the report's file name). Moved out of {@link ReportFileExporter}, which assembles the index page. */
@@ -33,7 +35,7 @@ public class ReportHtmlWriter {
                     "<title></title>",
                     "<title>" + titleText + "</title>"
             );
-            reportsHtmlHeader = reportsHtmlHeader.replace("<!-- CUSTOM HEADER FRAGMENT -->", customHeaderFragment);
+            reportsHtmlHeader = reportsHtmlHeader.replace("<!-- CUSTOM HEADER FRAGMENT -->", langIconsStyle(report) + customHeaderFragment);
             boolean shell = report.getNavigation() != null && !report.isEmbedded();
             if (report.isEmbedded() || shell) {
                 reportsHtmlHeader = reportsHtmlHeader.replace(" ${margin-left}", "0");
@@ -56,6 +58,11 @@ public class ReportHtmlWriter {
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         }
+    }
+
+    private static String langIconsStyle(RichTextReport report) {
+        return DataImageUtils.getLangIconsStyle(report.getRichTextFragments().stream().filter(RichTextFragment::isShow)
+                .map(RichTextFragment::getFragment).filter(Objects::nonNull).collect(Collectors.toList()));
     }
 
     static String extractTitle(String displayName) {

@@ -24,13 +24,32 @@ class DataImageUtilsTest {
     @Test
     void langLabelIsEscapedInTitleAndText() {
         // The label is a file extension, i.e. repository-controlled; the icon-less bubble repeats it as
-        // text. (The <img> branch is only reached for keys of the icon map, which hold no metacharacters,
+        // text. (The icon branch is only reached for keys of the icon map, which hold no metacharacters,
         // so only the bubble branch can be exercised with a payload.)
         String div = DataImageUtils.getLangDataImageDiv30("x' onmouseover='XSS");
         assertEquals(-1, div.indexOf("onmouseover='XSS"), div);
         assertTrue(div.contains("title='x&#39; onmouseover=&#39;XSS'"), div);
         assertTrue(div.endsWith("x&#39; onmouseover=&#39;XSS</div>"), div);
         assertTrue(DataImageUtils.getLangDataImageDiv30("java").contains("title='java'"));
+    }
+
+    @Test
+    void langIconsAreReferencesToOneImagePerPage() {
+        String java = DataImageUtils.getLangDataImageDiv30("java");
+        String python = DataImageUtils.getLangDataImageDiv42("py");
+        assertFalse(java.contains("data:image"), java);
+
+        String style = DataImageUtils.getLangIconsStyle(Arrays.asList(java + python + java, "<p>text</p>", java));
+
+        assertEquals(3, style.split("data:image/png;base64,", -1).length, "one image for java and one for python");
+        assertTrue(style.contains(".sk-lang-icon-Java {background-image: url(" + DataImageUtils.getLangDataImage("java") + ")}"));
+        assertTrue(style.contains(".sk-lang-icon-Python {"));
+    }
+
+    @Test
+    void langIconsStyleIsEmptyWithoutKnownIcons() {
+        assertEquals("", DataImageUtils.getLangIconsStyle(Arrays.asList("<p>text</p>", DataImageUtils.getLangDataImageDiv30("nope"),
+                "sk-lang-icon-{}</style>'", "sk-lang-icon-Java")));
     }
 
     @Test
