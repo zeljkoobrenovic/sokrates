@@ -423,32 +423,15 @@ public class LandscapeAnalysisResults {
         return getLinesOfCodePerExtension(CodeCategory.MAIN);
     }
 
-    @JsonIgnore
-    public List<NumericMetric> getTestLinesOfCodePerExtension() {
-        return getLinesOfCodePerExtension(CodeCategory.TEST);
-    }
-
-    @JsonIgnore
-    public List<NumericMetric> getOtherLinesOfCodePerExtension() {
-        return getLinesOfCodePerExtension(CodeCategory.OTHER);
-    }
-
+    // Per extension, largest first, with the value per repository in the description. ALL is the sum of the
+    // analyzed scopes; UNSCOPED holds numbers of files, as files in no scope are not analyzed and have no
+    // lines of code.
     @JsonIgnore
     public List<NumericMetric> getLinesOfCodePerExtension(CodeCategory type) {
         List<NumericMetric> linesOfCodePerExtension = new ArrayList<>();
         getFilteredRepositoryAnalysisResults().forEach(repositoryAnalysisResults -> {
             String repositoryName = repositoryAnalysisResults.getAnalysisResults().getMetadata().getName();
-            List<NumericMetric> repositoryLinesOfCodePerExtension;
-            if (type == CodeCategory.TEST) {
-                repositoryLinesOfCodePerExtension = repositoryAnalysisResults.getAnalysisResults().getTestAspectAnalysisResults().getLinesOfCodePerExtension();
-            } else if (type == CodeCategory.OTHER) {
-                List<NumericMetric> build = repositoryAnalysisResults.getAnalysisResults().getBuildAndDeployAspectAnalysisResults().getLinesOfCodePerExtension();
-                List<NumericMetric> generated = repositoryAnalysisResults.getAnalysisResults().getGeneratedAspectAnalysisResults().getLinesOfCodePerExtension();
-                List<NumericMetric> other = repositoryAnalysisResults.getAnalysisResults().getOtherAspectAnalysisResults().getLinesOfCodePerExtension();
-                repositoryLinesOfCodePerExtension = merge(Arrays.asList(build, generated, other));
-            } else {
-                repositoryLinesOfCodePerExtension = repositoryAnalysisResults.getAnalysisResults().getMainAspectAnalysisResults().getLinesOfCodePerExtension();
-            }
+            List<NumericMetric> repositoryLinesOfCodePerExtension = getValuesPerExtension(repositoryAnalysisResults.getAnalysisResults(), type);
             repositoryLinesOfCodePerExtension.forEach(metric -> {
                 // older reports name these "  *.java"; current ones "java" — merge both under the bare extension
                 String id = SourceCodeAspectUtils.extensionName(metric.getName());
@@ -467,6 +450,30 @@ public class LandscapeAnalysisResults {
 
         Collections.sort(linesOfCodePerExtension, (a, b) -> b.getValue().intValue() - a.getValue().intValue());
         return linesOfCodePerExtension;
+    }
+
+    private List<NumericMetric> getValuesPerExtension(CodeAnalysisResults results, CodeCategory type) {
+        switch (type) {
+            case TEST:
+                return results.getTestAspectAnalysisResults().getLinesOfCodePerExtension();
+            case BUILD:
+                return results.getBuildAndDeployAspectAnalysisResults().getLinesOfCodePerExtension();
+            case GENERATED:
+                return results.getGeneratedAspectAnalysisResults().getLinesOfCodePerExtension();
+            case OTHER:
+                return results.getOtherAspectAnalysisResults().getLinesOfCodePerExtension();
+            case UNSCOPED:
+                return results.getContributorsAnalysisResults().getUnscopedExtensionFileCounts();
+            case ALL:
+                return merge(Arrays.asList(
+                        results.getMainAspectAnalysisResults().getLinesOfCodePerExtension(),
+                        results.getTestAspectAnalysisResults().getLinesOfCodePerExtension(),
+                        results.getBuildAndDeployAspectAnalysisResults().getLinesOfCodePerExtension(),
+                        results.getGeneratedAspectAnalysisResults().getLinesOfCodePerExtension(),
+                        results.getOtherAspectAnalysisResults().getLinesOfCodePerExtension()));
+            default:
+                return results.getMainAspectAnalysisResults().getLinesOfCodePerExtension();
+        }
     }
 
     private List<NumericMetric> merge(List<List<NumericMetric>> metricLists) {
@@ -773,8 +780,8 @@ public class LandscapeAnalysisResults {
         this.peopleConfig = peopleConfig;
     }
 
-    enum CodeCategory {
-        MAIN, TEST, OTHER
+    public enum CodeCategory {
+        MAIN, TEST, BUILD, GENERATED, OTHER, UNSCOPED, ALL
     }
 
 }

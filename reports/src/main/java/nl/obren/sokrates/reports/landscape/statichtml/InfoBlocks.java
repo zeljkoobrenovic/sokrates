@@ -3,6 +3,7 @@ package nl.obren.sokrates.reports.landscape.statichtml;
 import nl.obren.sokrates.reports.core.ReportFileExporter;
 import nl.obren.sokrates.reports.core.RichTextReport;
 import nl.obren.sokrates.reports.utils.DataImageUtils;
+import nl.obren.sokrates.reports.utils.HtmlEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -96,7 +97,7 @@ public class InfoBlocks {
         report.addContentInDiv("", "margin-top: 8px");
         report.addHtmlContent(DataImageUtils.getLangDataImageDiv42(lang));
         report.addHtmlContent("<div style='font-size: 24px; margin-top: 8px;'>" + value + "</div>");
-        report.addHtmlContent("<div class='infoBlockLabel'>" + lang + "</div>");
+        report.addHtmlContent("<div class='infoBlockLabel'>" + HtmlEscapeUtils.escape(lang) + "</div>");
         if (linked) {
             report.endNewTabLink();
         }
@@ -123,7 +124,7 @@ public class InfoBlocks {
         report.addContentInDiv("", "margin-top: 8px");
         report.addHtmlContent(DataImageUtils.getLangDataImageDiv42(lang));
         report.addHtmlContent("<div style='font-size: 24px; margin-top: 8px;'>" + value + "</div>");
-        report.addHtmlContent("<div class='infoBlockLabel'>" + lang + "</div>");
+        report.addHtmlContent("<div class='infoBlockLabel'>" + HtmlEscapeUtils.escape(lang) + "</div>");
         report.addHtmlContent("<div style='color: #9ca3af; font-size: 9px; margin-top: 1px;'>" + extra + "</div>");
         if (linked) {
             report.endNewTabLink();

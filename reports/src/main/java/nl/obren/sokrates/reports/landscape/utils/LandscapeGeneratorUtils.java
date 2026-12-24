@@ -10,8 +10,11 @@ import java.util.stream.Collectors;
 
 public class LandscapeGeneratorUtils {
     public static List<NumericMetric> getLinesOfCodePerExtension(LandscapeAnalysisResults landscapeAnalysisResults, List<NumericMetric> linesOfCodePerExtension) {
+        return mergeAndFilterExtensions(landscapeAnalysisResults, linesOfCodePerExtension, landscapeAnalysisResults.getConfiguration().getExtensionThresholdLoc());
+    }
+
+    public static List<NumericMetric> mergeAndFilterExtensions(LandscapeAnalysisResults landscapeAnalysisResults, List<NumericMetric> linesOfCodePerExtension, int threshold) {
         LandscapeConfiguration config = landscapeAnalysisResults.getConfiguration();
-        int threshold = config.getExtensionThresholdLoc();
         List<NumericMetric> mergedLinesOfCodePerExtension = new ArrayList<>();
 
         Map<String,NumericMetric> map = new HashMap<>();

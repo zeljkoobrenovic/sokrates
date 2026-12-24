@@ -47,6 +47,10 @@ class AnalyzeLandscapeUrlsTest {
         String landscape = FileUtils.readFileToString(landscapeIndex, UTF_8);
         assertTrue(landscape.contains("alpha"), "landscape should list alpha");
         assertTrue(landscape.contains("beta"), "landscape should list beta");
+        assertTrue(landscape.contains("landscape_extensions_scope_btn_Main") && landscape.contains("landscape_extensions_scope_btn_All"),
+                "the lines of code per extension have a tab per scope");
+        assertTrue(landscape.contains("repositories.html#includesLang:main:ts") && landscape.contains("repositories.html#includesLang:ts"),
+                "a badge links to the repositories with the language in the shown scope");
 
         // Each repository's viewer holds only its own files (one exporter instance serves the whole run).
         String betaViewer = FileUtils.readFileToString(new File(root, "beta/reports/src/viewer.html"), UTF_8);

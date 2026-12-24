@@ -1589,20 +1589,12 @@ public class LandscapeReportGenerator {
     }
 
     private void addExtensions() {
-        List<NumericMetric> linesOfCodePerExtensionMain = LandscapeGeneratorUtils.getLinesOfCodePerExtension(landscapeAnalysisResults, landscapeAnalysisResults.getMainLinesOfCodePerExtension());
-        addMainExtensions("Main", linesOfCodePerExtensionMain, true);
+        addLinesOfCodePerExtension();
         if (landscapeAnalysisResults.getRecentContributorsCount(landscapeAnalysisResults.getContributors()) > 0) {
             landscapeReport.startDetailsBlock("", "Contributors per file extensions (past 30 days)...");
             addContributorsPerExtension(true);
             landscapeReport.endDetailsBlock();
         }
-        landscapeReport.startDetailsBlock("", "Test code...");
-        addMainExtensions("Test", LandscapeGeneratorUtils.getLinesOfCodePerExtension(landscapeAnalysisResults, landscapeAnalysisResults.getTestLinesOfCodePerExtension()), false);
-        landscapeReport.endDetailsBlock();
-        landscapeReport.startDetailsBlock("", "Other code...");
-        addMainExtensions("Other", LandscapeGeneratorUtils.getLinesOfCodePerExtension(landscapeAnalysisResults, landscapeAnalysisResults.getOtherLinesOfCodePerExtension()), false);
-        landscapeReport.endDetailsBlock();
-
         landscapeReport.addLineBreak();
 
         addIFrames(landscapeAnalysisResults.getConfiguration().getiFramesAtStart());
@@ -1611,42 +1603,58 @@ public class LandscapeReportGenerator {
         landscapeReport.addLineBreak();
     }
 
-    private void addMainExtensions(String type, List<NumericMetric> linesOfCodePerExtension, boolean linkCharts) {
+    // One section with a tab per scope that has files (Main, Test, ..., Unscoped, All).
+    private void addLinesOfCodePerExtension() {
         int threshold = landscapeAnalysisResults.getConfiguration().getExtensionThresholdLoc();
-        landscapeReport.startSubSection("Lines of Code in " + type + " Code (" + linesOfCodePerExtension.size() + ")",
-                threshold >= 1 ? threshold + "+ lines of code" : "");
-        if (linkCharts) {
-            landscapeReport.startDiv("");
-            landscapeReport.addNewTabLink("bubble chart", "visuals/bubble_chart_extensions.html");
-            landscapeReport.addHtmlContent(" | ");
-            landscapeReport.addNewTabLink("tree map", "visuals/tree_map_extensions.html");
-            landscapeReport.addLineBreak();
-            landscapeReport.addLineBreak();
-            landscapeReport.endDiv();
-        }
-        // The section shows a single scope; scope the includesLang link to it so the opened
-        // repositories list matches the languages shown here ("Main"->main, "Test"->test, ...).
-        String scope = type.trim().toLowerCase();
-        landscapeReport.startDiv("");
-        boolean tooLong = linesOfCodePerExtension.size() > 25;
-        List<NumericMetric> linesOfCodePerExtensionDisplay = tooLong ? linesOfCodePerExtension.subList(0, 25) : linesOfCodePerExtension;
-        List<NumericMetric> linesOfCodePerExtensionHide = tooLong ? linesOfCodePerExtension.subList(25, linesOfCodePerExtension.size()) : new ArrayList<>();
-        linesOfCodePerExtensionDisplay.forEach(extension -> {
-            addLangInfo(extension, scope);
-        });
-        if (linesOfCodePerExtensionHide.size() > 0) {
-            landscapeReport.startShowMoreBlockDisappear("", "show all...");
-            linesOfCodePerExtensionHide.forEach(extension -> {
-                addLangInfo(extension, scope);
-            });
-            landscapeReport.endShowMoreBlockDisappear();
-        }
-        landscapeReport.endDiv();
+        Map<String, Runnable> scopePanels = new LinkedHashMap<>();
+        nl.obren.sokrates.reports.generators.statichtml.ContributorsReportUtils.SCOPE_LABELS.forEach((scope, label) ->
+                addExtensionsPanel(scopePanels, label, LandscapeAnalysisResults.CodeCategory.valueOf(scope.toUpperCase(Locale.ROOT))));
+        addExtensionsPanel(scopePanels, "All", LandscapeAnalysisResults.CodeCategory.ALL);
+
+        landscapeReport.startSubSection("Lines of Code Per File Extension", threshold >= 1 ? threshold + "+ lines of code" : "");
+        nl.obren.sokrates.reports.generators.statichtml.ContributorsReportUtils.addScopeToggle(landscapeReport, "landscape_extensions_scope", scopePanels);
         String excludedExtensions = landscapeAnalysisResults.getConfiguration().getIgnoreExtensions().stream().collect(Collectors.joining(", "));
         if (StringUtils.isNotBlank(excludedExtensions)) {
             landscapeReport.addParagraph("The following extensions are configured not to be displayed: [" + excludedExtensions + "]", "margin-top: 12px; font-size: 70%; color: grey;");
         }
         landscapeReport.endSection();
+    }
+
+    private void addExtensionsPanel(Map<String, Runnable> scopePanels, String label, LandscapeAnalysisResults.CodeCategory category) {
+        // Unscoped values are numbers of files, so the lines of code threshold does not apply to them.
+        int threshold = category == LandscapeAnalysisResults.CodeCategory.UNSCOPED ? 0 : landscapeAnalysisResults.getConfiguration().getExtensionThresholdLoc();
+        List<NumericMetric> extensions = LandscapeGeneratorUtils.mergeAndFilterExtensions(landscapeAnalysisResults,
+                landscapeAnalysisResults.getLinesOfCodePerExtension(category), threshold);
+        if (!extensions.isEmpty()) {
+            scopePanels.put(label, () -> addExtensions(label, extensions, category));
+        }
+    }
+
+    private void addExtensions(String label, List<NumericMetric> extensions, LandscapeAnalysisResults.CodeCategory category) {
+        String count = " (" + FormattingUtils.formatCountPlural(extensions.size(), "file extension", "file extensions") + ")";
+        landscapeReport.startDiv("margin: 0 0 12px 10px; color: var(--sk-text-muted, grey);");
+        if (category == LandscapeAnalysisResults.CodeCategory.UNSCOPED) {
+            landscapeReport.addHtmlContent("Number of files in no scope" + count
+                    + ": found in the git history only (deleted, moved or excluded), not analyzed, so without lines of code");
+        } else {
+            landscapeReport.addHtmlContent("Lines of code in " + label.toLowerCase() + " code" + count);
+        }
+        if (category == LandscapeAnalysisResults.CodeCategory.MAIN) {
+            landscapeReport.addHtmlContent(" | ");
+            landscapeReport.addNewTabLink("bubble chart", "visuals/bubble_chart_extensions.html");
+            landscapeReport.addHtmlContent(" | ");
+            landscapeReport.addNewTabLink("tree map", "visuals/tree_map_extensions.html");
+        }
+        landscapeReport.endDiv();
+        landscapeReport.startDiv("");
+        int maxVisible = 25;
+        extensions.stream().limit(maxVisible).forEach(extension -> addLangInfo(extension, category));
+        if (extensions.size() > maxVisible) {
+            landscapeReport.startShowMoreBlockDisappear("", "show all...");
+            extensions.stream().skip(maxVisible).forEach(extension -> addLangInfo(extension, category));
+            landscapeReport.endShowMoreBlockDisappear();
+        }
+        landscapeReport.endDiv();
     }
 
     private void addContributorsPerExtension(boolean linkCharts) {
@@ -1752,15 +1760,22 @@ public class LandscapeReportGenerator {
                                 .collect(Collectors.joining(", "))), FormattingUtils.getSmallTextForNumber(commitsCount) + " commits");
     }
 
-    private void addLangInfo(NumericMetric extension, String scope) {
-        String smallTextForNumber = FormattingUtils.getSmallTextForNumber(extension.getValue().intValue());
+    private void addLangInfo(NumericMetric extension, LandscapeAnalysisResults.CodeCategory category) {
+        boolean unscoped = category == LandscapeAnalysisResults.CodeCategory.UNSCOPED;
+        String lang = extension.getName().replace("*.", "").trim();
         int size = extension.getDescription().size();
         Collections.sort(extension.getDescription(), (a, b) -> b.getValue().intValue() - a.getValue().intValue());
-        addLangInfoBlock(smallTextForNumber, extension.getName().replace("*.", "").trim(),
-                size + " " + (size == 1 ? "repository" : "repositories") + ":\n  " +
-                        extension.getDescription().stream()
-                                .map(a -> HtmlEscapeUtils.escape(a.getName()) + " (" + FormattingUtils.formatCount(a.getValue().intValue()) + " LOC)")
-                                .collect(Collectors.joining("\n  ")), scope);
+        String tooltip = size + " " + (size == 1 ? "repository" : "repositories") + ":\n  " +
+                extension.getDescription().stream()
+                        .map(a -> HtmlEscapeUtils.escape(a.getName()) + " (" + (unscoped
+                                ? FormattingUtils.formatCountPlural(a.getValue().intValue(), "file", "files")
+                                : FormattingUtils.formatCount(a.getValue().intValue()) + " LOC") + ")")
+                        .collect(Collectors.joining("\n  "));
+        // The link is limited to the shown scope, so the opened repositories list matches the badge. The list
+        // has no languages of unscoped files, so these badges have no link.
+        String link = unscoped ? null
+                : repositoriesByLangLink(lang, category == LandscapeAnalysisResults.CodeCategory.ALL ? "" : category.name());
+        InfoBlocks.addLangInfoBlock(landscapeReport, FormattingUtils.getSmallTextForNumber(extension.getValue().intValue()), lang, tooltip, link);
     }
 
     private void addRepositoriesSection(List<RepositoryAnalysisResults> repositoryAnalysisResults) {
@@ -2157,10 +2172,6 @@ public class LandscapeReportGenerator {
         return chart.getStackedBarSvg(values, palette, "", "");
     }
 
-
-    private void addLangInfoBlock(String value, String lang, String description, String scope) {
-        InfoBlocks.addLangInfoBlock(landscapeReport, value, lang, description, repositoriesByLangLink(lang, scope));
-    }
 
     private void addLangInfoBlockExtra(String value, String lang, String description, String extra) {
         InfoBlocks.addLangInfoBlockExtra(landscapeReport, value, lang, description, extra, contributorsByLangLink(lang));

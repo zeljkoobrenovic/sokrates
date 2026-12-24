@@ -4,6 +4,7 @@ import nl.obren.sokrates.sourcecode.metrics.NumericMetric;
 import nl.obren.sokrates.sourcecode.analysis.results.CodeAnalysisResults;
 import nl.obren.sokrates.sourcecode.landscape.PeopleConfig;
 import nl.obren.sokrates.sourcecode.landscape.TeamsConfig;
+import nl.obren.sokrates.sourcecode.landscape.analysis.LandscapeAnalysisResults.CodeCategory;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Per-extension metrics are named by the bare extension ("java"). Older reports named them
  * "  *.java"; a landscape may read both from the repositories' data.zip files, so the aggregation
- * must merge the two spellings under one bare-extension entry (main and the merged "other" category).
+ * must merge the two spellings under one bare-extension entry (per scope and over all scopes).
  */
 class LandscapeLinesOfCodePerExtensionTest {
 
@@ -45,8 +46,23 @@ class LandscapeLinesOfCodePerExtensionTest {
         assertEquals("[java=150, kt=20, xml=10]", describe(main));
         assertEquals(2, main.get(0).getDescription().size()); // java came from both repositories
 
-        List<NumericMetric> other = landscape.getOtherLinesOfCodePerExtension();
-        assertEquals("[sh=8, md=7]", describe(other));
+        assertEquals("[sh=6]", describe(landscape.getLinesOfCodePerExtension(CodeCategory.BUILD)));
+        assertEquals("[md=7, sh=2]", describe(landscape.getLinesOfCodePerExtension(CodeCategory.OTHER)));
+
+        List<NumericMetric> all = landscape.getLinesOfCodePerExtension(CodeCategory.ALL);
+        assertEquals("[java=150, kt=20, xml=10, sh=8, md=7]", describe(all));
+        assertEquals(2, all.get(3).getDescription().size()); // one entry per repository, its scopes summed
+    }
+
+    @Test
+    void unscopedCountsFilesAndIsNotPartOfAll() {
+        RepositoryAnalysisResults repository = repository("repo", List.of(new NumericMetric("java", 100)), List.of(), List.of());
+        repository.getAnalysisResults().getContributorsAnalysisResults().setUnscopedExtensionFileCounts(List.of(new NumericMetric("png", 3)));
+        LandscapeAnalysisResults landscape = new LandscapeAnalysisResults(new TeamsConfig(), new PeopleConfig());
+        landscape.setRepositoryAnalysisResults(List.of(repository));
+
+        assertEquals("[png=3]", describe(landscape.getLinesOfCodePerExtension(CodeCategory.UNSCOPED)));
+        assertEquals("[java=100]", describe(landscape.getLinesOfCodePerExtension(CodeCategory.ALL)));
     }
 
     private String describe(List<NumericMetric> metrics) {

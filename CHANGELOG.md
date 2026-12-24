@@ -3,6 +3,15 @@
 User-visible behaviour changes, newest first. `:latest` of the Docker image and the `master` branch carry
 everything listed under the most recent date.
 
+## 2026-12-24
+
+### Landscape: lines of code per file extension in one section with scope tabs
+
+At a Glance of a landscape shows the lines of code per file extension in one section, with the tabs Main, Test, Build,
+Generated, Other, Unscoped and All (only those with files), instead of a section for main code and the collapsed "Test
+code" and "Other code" ones. "Other code" was the sum of build, generated and other code; these are now separate tabs.
+All is the sum of the analyzed scopes. Unscoped shows numbers of files, because files in no scope are not analyzed.
+
 ## 2026-12-23
 
 ### Contributor dependencies count all pairs of contributors
