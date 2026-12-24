@@ -40,9 +40,10 @@ class GitHistoryExtractorTest {
 
         assertEquals(newestFirst, shas(commits));
         assertEquals(newestFirst, shas(trailers));
-        assertEquals(COMMITS + 1, history.size());
+        assertEquals(COMMITS + 2, history.size());
         assertTrue(history.get(0).endsWith(" a&nbsp;file.txt Ann&nbsp;Author 0 " + (COMMITS + 1)), history.get(0));
         assertTrue(history.get(1).endsWith(" a&nbsp;file.txt Ann&nbsp;Author 1 0"), history.get(1));
+        assertTrue(history.get(COMMITS + 1).endsWith(" a&nbsp;file.txt Ann&nbsp;Author 1 0"), history.get(COMMITS + 1));
 
         new GitHistoryExtractor(8).extractGitHistory(root);
         assertEquals(history, read(GitHistoryUtils.GIT_HISTORY_FILE_NAME));
@@ -66,8 +67,37 @@ class GitHistoryExtractorTest {
         new GitHistoryExtractor(2).extractGitHistory(root);
 
         List<String> history = read(GitHistoryUtils.GIT_HISTORY_FILE_NAME);
-        assertEquals(2, history.size());
-        assertTrue(history.stream().allMatch(line -> line.endsWith(" 2 1")), history.toString());
+        assertEquals(3, history.size());
+        assertTrue(history.subList(0, 2).stream().allMatch(line -> line.endsWith(" 2 1")), history.toString());
+        assertTrue(history.get(2).endsWith(" 3 0"), history.toString());
+    }
+
+    @Test
+    void theRootCommitAddsAllItsFiles() throws Exception {
+        String sha;
+        try (Git git = Git.init().setDirectory(root).call()) {
+            write(new File(root, "a file.txt"), "one\ntwo\n");
+            write(new File(root, "b.txt"), "one\n");
+            git.add().addFilepattern("b.txt").call();
+            sha = commit(git, 0).getName();
+        }
+
+        new GitHistoryExtractor(1).extractGitHistory(root);
+
+        assertEquals(List.of("2023-11-14 ann@example.com " + sha + " a&nbsp;file.txt Ann&nbsp;Author 2 0",
+                "2023-11-14 ann@example.com " + sha + " b.txt Ann&nbsp;Author 1 0"), read(GitHistoryUtils.GIT_HISTORY_FILE_NAME));
+        assertEquals(List.of(sha + " Change 0"), read(GitHistoryUtils.GIT_COMMITS_FILE_NAME));
+    }
+
+    @Test
+    void theOldestCommitOfAShallowCloneIsLeftOut(@TempDir File shallow) throws Exception {
+        List<String> newestFirst = createRepository();
+        Git.cloneRepository().setURI(root.toURI().toString()).setDirectory(shallow).setDepth(3).call().close();
+
+        new GitHistoryExtractor(1).extractGitHistory(shallow);
+
+        List<String> commits = Files.readAllLines(new File(shallow, GitHistoryUtils.GIT_COMMITS_FILE_NAME).toPath(), StandardCharsets.UTF_8);
+        assertEquals(newestFirst.subList(0, 2), shas(commits));
     }
 
     @Test
@@ -113,14 +143,14 @@ class GitHistoryExtractorTest {
         assertEquals(1, GitHistoryExtractor.defaultThreads(8, GB / 8));
     }
 
-    /** A root commit (not extracted), COMMITS commits adding one line each and one deleting the file. */
+    /** A root commit adding the file, COMMITS commits adding one line each and one deleting the file. */
     private List<String> createRepository() throws Exception {
         List<String> newestFirst = new ArrayList<>();
         File file = new File(root, "a file.txt");
         StringBuilder content = new StringBuilder("line 0\n");
         try (Git git = Git.init().setDirectory(root).call()) {
             write(file, content);
-            commit(git, 0);
+            newestFirst.add(commit(git, 0).getName());
             for (int i = 1; i <= COMMITS; i++) {
                 content.append("line ").append(i).append("\n");
                 write(file, content);

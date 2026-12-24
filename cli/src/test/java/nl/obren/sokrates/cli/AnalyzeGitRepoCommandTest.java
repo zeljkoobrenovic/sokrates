@@ -40,8 +40,6 @@ class AnalyzeGitRepoCommandTest {
         try (Git git = Git.init().setDirectory(work).call()) {
             git.add().addFilepattern(".").call();
             git.commit().setMessage("initial").setAuthor("Ada", "ada@example.com").setCommitter("Ada", "ada@example.com").call();
-            // The history extractor skips the parentless root commit, so a second commit is needed
-            // for git-history.txt to have lines (and the contributors report to exist).
             FileUtils.write(new File(work, "src/a.ts"), "export function a(x: number): number { return x + 2; }\n", UTF_8);
             git.add().addFilepattern(".").call();
             git.commit().setMessage("tweak").setAuthor("Ada", "ada@example.com").setCommitter("Ada", "ada@example.com").call();

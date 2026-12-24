@@ -10,6 +10,7 @@ import org.eclipse.jgit.diff.DiffAlgorithm;
 import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffFormatter;
 import org.eclipse.jgit.diff.RawTextComparator;
+import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -31,6 +32,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -118,12 +120,15 @@ public class GitHistoryExtractor {
     private long writeCommits(Repository repo, Iterable<RevCommit> log, Writer writer, Writer commitsWriter, Writer trailersWriter) throws IOException {
         long count = 0;
         LineChurnCache churnCache = new LineChurnCache();
+        // The oldest commits of a shallow clone look parentless too, but their real parents are just not
+        // there: diffed against nothing they would claim the whole code base, so they are left out.
+        Set<ObjectId> shallowCommits = repo.getObjectDatabase().getShallowCommits();
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         try {
             Queue<Future<ChunkResult>> pending = new ArrayDeque<>();
             List<RevCommit> chunk = new ArrayList<>(COMMITS_PER_CHUNK);
             for (RevCommit rev : log) {
-                if (rev.getParentCount() == 0) {
+                if (rev.getParentCount() == 0 && shallowCommits.contains(rev.getId())) {
                     continue;
                 }
                 chunk.add(rev);
@@ -209,7 +214,8 @@ public class GitHistoryExtractor {
      * it produced at least one such line (the ones consumers can join on).
      */
     private void writeCommit(RevCommit rev, DiffFormatter diffFormatter, LineChurnCache churnCache, SimpleDateFormat format, ChunkResult result) throws IOException {
-        RevCommit prev = rev.getParent(0);
+        // A root commit is diffed against the empty tree: all its files are added.
+        RevCommit prev = rev.getParentCount() > 0 ? rev.getParent(0) : null;
         PersonIdent authorIdent = rev.getAuthorIdent();
         String date = format.format(authorIdent.getWhen());
         String email = authorIdent.getEmailAddress();

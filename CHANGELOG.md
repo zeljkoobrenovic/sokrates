@@ -5,6 +5,18 @@ everything listed under the most recent date.
 
 ## 2026-12-24
 
+### The first commit of a repository is part of its history
+
+The git history extraction left out the root commit (the first one, without a parent). In a repository published as
+one big import nearly all files then had no history: the activity charts missed the tabs of most scopes, and file age,
+churn and contributors were almost empty. Now the root commit counts like any other, with all its files added.
+
+The numbers of every repository change a little with the next history extraction: one more commit (more when unrelated
+histories were merged), often an earlier first date and older files, sometimes one more contributor, and the churn of
+the first import. Until all its repositories are analyzed again, a landscape mixes old and new numbers. An existing
+`git-history.txt` has to be extracted again (`analyze` does that). In a shallow clone (`-depth`) the oldest commit is
+still left out, because its real parents are missing and it would seem to add the whole code base.
+
 ### Landscape: lines of code per file extension in one section with scope tabs
 
 At a Glance of a landscape shows the lines of code per file extension in one section, with the tabs Main, Test, Build,
